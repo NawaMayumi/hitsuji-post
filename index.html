@@ -187,6 +187,46 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 #box{width:110px;height:190px;writing-mode:horizontal-tb;border-radius:14px}
 #box span{writing-mode:vertical-rl;white-space:nowrap;font-size:30px;font-weight:700;letter-spacing:.15em}
 .shake-msg{font-size:16px;font-weight:700;color:var(--ox);margin-top:8px}
+/* ---- 1画面に収める ---- */
+@media (max-width:767px){
+ #app{height:100vh;height:100dvh;min-height:0}
+ #app>*{flex-shrink:0}
+ #app.home .hero{flex:1 1 0;min-height:110px;display:flex;flex-direction:column}
+ #app.home .art{flex:1 1 0;min-height:0;height:0;width:100%}
+ #app.home h1{font-size:min(34px,5.4dvh);margin:min(12px,1.4dvh) 0 0}
+ #app.home .lead{margin:2px 0}
+ #app.home .job{margin-top:min(10px,1.2dvh);padding:min(8px,.8dvh) 12px}
+ #app.home .job svg{height:min(40px,5dvh)}
+ #app.home .btn{margin-top:min(14px,1.6dvh);padding:min(14px,1.6dvh)}
+ #app.home .from{margin:min(10px,1dvh) 0}
+ #app.home .awning{height:min(22px,2.6dvh)}
+ .flock{flex:1 1 0!important;min-height:0}
+ .flock svg{height:100%;max-height:none}
+ #belt{flex:1 1 0!important;height:auto;min-height:0;margin-bottom:10px}
+}
+@media (max-height:640px){
+ #app.home .sign{padding:4px 8px}
+ #app.home .job .stamp{width:30px;height:30px}
+ #app.home .job,#app.home .job b{min-height:36px;font-size:15px}
+ #app.home .job b{min-height:0}
+ .art-wrap .art{height:22dvh}
+ .story-t{font-size:14px;line-height:1.8}
+ .how{font-size:15px;line-height:1.8}
+ .pair{font-size:40px}
+}
+.art-wrap .art{height:min(28dvh,260px)}
+.scene{height:min(170px,22dvh)}
+#box{height:min(190px,28dvh);margin:min(24px,2.5dvh) auto}
+.fortune{font-size:min(54px,7.5dvh)}
+.cards{margin-top:6px;gap:8px}
+.hagaki{aspect-ratio:auto;max-height:none;width:calc(50% - 4px);height:min(250px,calc((100dvh - 130px)/2))}
+.hagaki .g{font-size:min(22px,5.2vw,2.9dvh)}
+.hagaki .b{font-size:min(12px,3vw,1.75dvh)}
+.hagaki .d{font-size:min(11px,1.6dvh)}
+.hagaki .art-s{width:min(36%,7dvh)}
+#after{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;z-index:20}
+#after:empty{display:none}
+.sheet{margin:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -212,7 +252,15 @@ const rand = n => Math.floor(Math.random()*n);
 const shuffle = a => { a = [...a]; for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
 const $ = s => app.querySelector(s);
 const on = (s,f) => $(s).addEventListener("click",f);
-function screen(html, cls=""){ app.className = cls; app.innerHTML = html; window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+function fit(){
+  app.style.zoom = "";
+  if(innerWidth>=768) return;
+  const h = app.scrollHeight;
+  if(h > innerHeight+1) app.style.zoom = innerHeight/h;
+}
+addEventListener("resize", fit);
+addEventListener("load", fit);
+function screen(html, cls=""){ app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
 
 /* ---- 音（初期はオフ） ---- */
 let sound = false, ac;
@@ -282,11 +330,11 @@ function wire(){ on("#back",home); on("#snd",()=>{ sound=!sound; $("#snd").textC
 function prologue(page=0){
   clearTimers();
   const pages = [
-    `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t">ここは、ひつじたちの郵便局。<br>元日の朝、年賀状が山のように届いて<br><b class="hl">局長ひつじは大ピンチ！</b></p>`,
-    `<div style="width:150px;margin:0 auto">${sheep()}</div><p class="story-t">「そこの君！<br>今日だけ<b class="hl">局員</b>になってくれない？」<br><br>3つの仕事を終えたら<br>お礼に<b class="hl">開運おみくじ</b>をあげよう</p>`,
+    `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t" style="white-space:pre-line">${MESSAGE}</p><p><b>2027年 元旦　${SENDER}</b></p>`,
+    `<div style="width:min(150px,20dvh);margin:0 auto">${sheep()}</div><p class="story-t">わたしは<b class="hl">ひつじ郵便局長の名和真結美</b>。<br>年賀状が山づみで大ピンチ！<br>今日だけ<b class="hl">局員</b>になってくれない？<br><br>3つの仕事を終えたら<br>お礼に<b class="hl">開運おみくじ</b>をあげます</p>`,
   ];
   screen(`<div class="sign"><b>〒 ひつじ郵便局</b><button id="skip">とばす</button></div><div class="awning"></div>
-    <div class="pad center" style="margin:auto 0;padding-bottom:24px"><h1 style="font-size:24px;margin-bottom:12px">${page===0?"あけましておめでとう":"局長からのお願い"}</h1>${pages[page]}
+    <div class="pad center" style="margin:auto 0;padding-bottom:16px"><h1 style="font-size:min(24px,4.4dvh);margin-bottom:8px">${page===0?"あけまして<br>おめでとうございます":"局長からのお願い"}</h1>${pages[page]}
     <button class="btn" id="nx">${page===0?"つぎへ ▶":"働きはじめる！"}</button></div>`);
   const done = () => { save.seen = true; store(); home(); };
   on("#skip", done); on("#nx", ()=> page===0 ? prologue(1) : done());
@@ -589,7 +637,7 @@ function omikuji(){
   clearTimers();
   // 指で操作する端末で、動きのセンサーがあるときだけ「振る」を案内する
   const canShake = !!window.DeviceMotionEvent && matchMedia("(pointer: coarse)").matches;
-  screen(`${header("局長ひつじのおみくじ","←")}
+  screen(`${header("名和局長のおみくじ","←")}
   <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさま！</h2>
   <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振って引こう":"ボタンを押して引こう"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
   wire();
@@ -628,7 +676,7 @@ function omikuji(){
       else save.bonus = Math.max(0, save.bonus-1);
       store(); SE.clear(); buzz([60,50,60,50,200]);
       const [luck,text,item] = LUCK[rand(LUCK.length)];
-      screen(`${header("局長ひつじのおみくじ","←")}
+      screen(`${header("名和局長のおみくじ","←")}
       <div class="pad center" style="padding-top:12px;padding-bottom:28px">
         <div class="story"><div style="font-size:13px">あなたの2027年の運勢</div><h2 class="fortune">${luck}</h2><p>${text}</p><p class="note">開運アイテム：${item}</p></div>
         <div class="scene" style="height:110px;margin-top:12px">${sheep()}</div>
@@ -640,7 +688,7 @@ function omikuji(){
   }
 }
 
-save.seen ? home() : prologue();
+prologue();   // 開くたびに、まず新年のごあいさつ
 </script>
 </body>
 </html>
