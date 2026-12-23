@@ -331,11 +331,11 @@ function prologue(page=0){
   clearTimers();
   const pages = [
     `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t" style="white-space:pre-line">${MESSAGE}</p><p><b>2027年 元旦　${SENDER}</b></p>`,
-    `<div style="width:min(150px,20dvh);margin:0 auto">${sheep()}</div><p class="story-t">わたしは<b class="hl">ひつじ郵便局長の名和真結美</b>。<br>年賀状が山づみで大ピンチ！<br>今日だけ<b class="hl">局員</b>になってくれない？<br><br>3つの仕事を終えたら<br>お礼に<b class="hl">開運おみくじ</b>をあげます</p>`,
+    `<div style="width:min(150px,20dvh);margin:0 auto">${sheep()}</div><p class="story-t">さて、今年はわたくし、<br><b class="hl">ひつじ郵便局の局長</b>を<br>務めることになりました。<br>ところが年賀状が山積みで大ピンチです。<br>今日だけ<b class="hl">局員</b>として<br>お手伝いいただけませんか？<br><br>3つのお仕事を終えた方には<br>お礼に<b class="hl">開運おみくじ</b>を差し上げます</p>`,
   ];
   screen(`<div class="sign"><b>〒 ひつじ郵便局</b><button id="skip">とばす</button></div><div class="awning"></div>
-    <div class="pad center" style="margin:auto 0;padding-bottom:16px"><h1 style="font-size:min(24px,4.4dvh);margin-bottom:8px">${page===0?"あけまして<br>おめでとうございます":"局長からのお願い"}</h1>${pages[page]}
-    <button class="btn" id="nx">${page===0?"つぎへ ▶":"働きはじめる！"}</button></div>`);
+    <div class="pad center" style="margin:auto 0;padding-bottom:16px"><h1 style="font-size:min(24px,4.4dvh);margin-bottom:8px">${page===0?"あけまして<br>おめでとうございます":"お願いがあります"}</h1>${pages[page]}
+    <button class="btn" id="nx">${page===0?"つぎへ ▶":"お手伝いする"}</button></div>`);
   const done = () => { save.seen = true; store(); home(); };
   on("#skip", done); on("#nx", ()=> page===0 ? prologue(1) : done());
 }
@@ -349,7 +349,7 @@ function home(){
     <img class="art" src="art.jpg" alt="ブロックのひつじ、赤いポスト、年賀状の束">
   </section>
   <div class="pad">
-    <p class="center lead">3つの仕事で、おみくじをゲット！</p>
+    <p class="center lead">3つのお仕事で、おみくじが引けます</p>
     <div class="jobs">${JOBS.map((j,i)=>`<button class="job" data-i="${i}">${j.icon()}<b>${j.name}</b><span class="stamp ${save.done[i]?"on":""}">${save.done[i]?"済":"▶"}</span></button>`).join("")}</div>
     <button class="btn" id="omi" ${ready?"":"disabled"}>${ready?"開運おみくじを引く":`おみくじまで あと${3-count}つ`}</button>
     <p class="center from">2027年 元旦　${SENDER}より　<button class="link" id="story">あらすじ</button></p>
@@ -508,7 +508,7 @@ function sheepSvg(faces, spots, target, level){
     <g stroke="#E7E5E6" stroke-width="1" fill="none">${floor}</g>${shadow}${legs}${body}${loose}${head}</svg>`;
 }
 function findGame(){
-  intro(0, `配達ひつじの毛に、<br>年賀状の<b class="hl">「未」</b>がまぎれた！<br>局員の君が回収しよう
+  intro(0, `配達ひつじの毛に、<br>年賀状の<b class="hl">「未」</b>がまぎれました<br>回収をお願いします
     <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。ブロックの角で曲がることも</span>`, async ()=>{
     clearTimers();
     let found = 0, combo = 0, hintTimers = [], locked = true;
@@ -530,7 +530,7 @@ function findGame(){
     function hints(){
       hintTimers = [
         setTimeout(()=>{ const b=$('.ch[data-t="1"]').getBoundingClientRect(), a=$("#flock").getBoundingClientRect(); $("#msg").textContent = `ヒント：${b.y<a.y+a.height/2?"上":"下"}の${b.x<a.x+a.width/2?"左":"右"}のほう`; }, 10000),
-        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("hint")); $("#msg").textContent = "ここにいるよ！"; }, 18000),
+        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("hint")); $("#msg").textContent = "ここにあります！"; }, 18000),
       ];
       timers.push(...hintTimers);
     }
@@ -593,7 +593,7 @@ const vtext = t => t.replace(/\n/g,"<br>");
 const letter = c => `<span class="nenga">年賀状</span><b class="g">${vtext(c.g)}</b><span class="b">${c.b.join("<br>")}</span><span class="d">${c.d}</span><span class="art-s">${sheep()}</span>`;
 
 function ngGame(){
-  intro(1, `投函された年賀状を最終チェック！<br>まちがいのある<b class="hl">1枚をストップ</b>しよう<br><span class="note">漢字・年・干支に注目。6問中4問で完了</span>`, ()=>{
+  intro(1, `投函された年賀状の最終確認です<br>まちがいのある<b class="hl">1枚を止めてください</b><br><span class="note">漢字・年・干支に注目。6問中4問で完了</span>`, ()=>{
     clearTimers();
     const qs = shuffle(NG).slice(0,6);
     let q = 0, score = 0, combo = 0;
@@ -628,7 +628,7 @@ function ngGame(){
 
 /* ---- 3. お年玉くじ窓口 ---- */
 function lotteryGame(){
-  intro(2, `<b class="hl">下のけたが当たり番号</b>の<br>はがきをタップ！<br><span class="note">60秒で15枚。どんどん速くなる！</span>`, ()=>{
+  intro(2, `<b class="hl">下のけたが当たり番号</b>の<br>はがきをタップしてください<br><span class="note">60秒で15枚。どんどん速くなる！</span>`, ()=>{
     clearTimers();
     const d = n => String(rand(10**n)).padStart(n,"0");
     const two = shuffle([...Array(100).keys()]).slice(0,2).map(n=>String(n).padStart(2,"0"));
@@ -690,8 +690,8 @@ function omikuji(){
   // 指で操作する端末で、動きのセンサーがあるときだけ「振る」を案内する
   const canShake = !!window.DeviceMotionEvent && matchMedia("(pointer: coarse)").matches;
   screen(`${header("名和局長のおみくじ","←")}
-  <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさま！</h2>
-  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振って引こう":"ボタンを押して引こう"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
+  <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさまでした！</h2>
+  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振ってください":"ボタンを押してください"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
   wire();
   let started = false, sensed = false, power = 0, last = null;
   const onMotion = e => {
@@ -711,11 +711,11 @@ function omikuji(){
     let ok = true;
     try{ if(DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ ok = false; }
     if(!$("#guide")) return;
-    if(!ok) return useButton("振る操作が使えないので、ボタンで引いてね");
+    if(!ok) return useButton("振る操作が使えないので、ボタンで引いてください");
     addEventListener("devicemotion", onMotion);
-    $("#guide").textContent = "さあ、シャカシャカ振って！"; $("#draw").hidden = true;
+    $("#guide").textContent = "シャカシャカ振ってください！"; $("#draw").hidden = true;
     // センサーの値が届かない端末は、ボタンに切り替える
-    later(()=>{ if(!sensed && !started) useButton("揺れを感知できないので、ボタンで引いてね"); }, 2000);
+    later(()=>{ if(!sensed && !started) useButton("揺れを感知できないので、ボタンで引いてください"); }, 2000);
   });
   on("#tapdraw", ()=>draw());
   function draw(){
