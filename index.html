@@ -153,7 +153,7 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 .flock svg{display:block;width:100%;max-height:calc(100dvh - 190px)}
 .ch{cursor:pointer}
 .ch circle{fill:transparent}
-.ch text{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:28px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.ch text{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:27px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
 .ch.found circle{fill:var(--red)}.ch.found text{fill:#fff}
 .ch.miss circle{fill:#f5c4c9}
 .ch.hint circle{fill:#F2CF7C;animation:blink .5s infinite alternate}
@@ -192,8 +192,8 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 <body>
 <main id="app"></main>
 <script>
-// ▼ 送る前にここを書きかえてください
-const SENDER = "（お名前）";
+// ▼ 差出人とメッセージ
+const SENDER = "名和 真結美";
 const MESSAGE = "昨年はお世話になりました\n今年もどうぞよろしくお願いします";
 // ▲
 
@@ -353,58 +353,63 @@ function clockStart(sec, onEnd){
 
 /* ---- 1. もこもこ集荷 ---- */
 const GOAL = 5;
-// 羊の胴体（立方体）の見えている3面。u,v は面の上の座標
-const A = 200, B = 150, H = 150, C = 0.866;
-const FACES = {
-  top:  {w:A, h:B, m:[C,.5,-C,.5,0,-H], fill:"#FFFDFD", turn:-45},
-  front:{w:A, h:H, m:[C,.5,0,1,-B*C,B*.5-H], fill:"#F4E9EA", turn:0},
-  side: {w:B, h:H, m:[C,-.5,0,1,(A-B)*C,(A+B)*.5-H], fill:"#E3D3D6", turn:0},
-};
-function place(count, level){
-  const spots = [];
-  const far = (f,u,v) => spots.every(q => q.f!==f || Math.hypot(q.u-u,q.v-v) > 34);
-  // 角をまたぐ文字（上と前の角、前と横の角）
-  const edges = level<1 ? 1 : 2+Math.floor(level/2);
-  for(let t=0; spots.length<edges && t<500; t++){
-    const over = Math.random()*14-7;
-    const s = Math.random()<0.5 ? {f:"top", u:24+rand(A-48), v:B+over, to:["front",0,-B]} : {f:"front", u:A+over, v:24+rand(H-48), to:["side",-A,0]};
-    const u2 = s.u+s.to[1], v2 = s.v+s.to[2];
-    if(far(s.f,s.u,s.v) && far(s.to[0],u2,v2)){
-      s.edge = true; spots.push(s, {f:s.to[0], u:u2, v:v2, twin:s});
+// もこもこの玉を奥（上）から手前（下）へ重ねて羊にする
+const HEAD = {x:88, y:322};
+function makePuffs(){
+  const list = [];
+  for(let row=0; row<7; row++){
+    const y = 78 + row*45;
+    for(let col=0; col<8; col++){
+      const x = 34 + col*56 + (row%2)*28;
+      if(((x-212)/172)**2 + ((y-212)/142)**2 > 1.04) continue;
+      list.push({x:x+Math.random()*10-5, y:y+Math.random()*10-5, r:40+Math.random()*9});
     }
   }
-  const total = () => spots.filter(q=>!q.twin).length;
-  for(let t=0; total()<count && t<4000; t++){
-    const f = ["top","front","side"][rand(3)], F = FACES[f];
-    const u = 20+Math.random()*(F.w-40), v = 20+Math.random()*(F.h-40);
-    if(far(f,u,v)) spots.push({f,u,v});
+  return list.sort((a,b)=>a.y-b.y);
+}
+// 手前の玉に隠れない場所にだけ文字を置く
+function place(count, puffs){
+  const spots = [];
+  for(let t=0; spots.length<count && t<9000; t++){
+    const i = rand(puffs.length), p = puffs[i];
+    const a = Math.random()*Math.PI*2, d = Math.sqrt(Math.random())*(p.r-11);
+    const x = p.x+Math.cos(a)*d, y = p.y+Math.sin(a)*d;
+    if(puffs.slice(i+1).some(q=>Math.hypot(q.x-x,q.y-y) < q.r+13)) continue;
+    if(Math.hypot(HEAD.x-x, HEAD.y-y) < 82) continue;
+    if(spots.some(q=>Math.hypot(q.x-x,q.y-y) < 33)) continue;
+    spots.push({x, y, puff:i, a:a*180/Math.PI, d:d/p.r});
   }
   return spots;
 }
-function sheepSvg(spots, target, level){
-  const P = (x,y,z) => [(x-y)*C, (x+y)*.5-z];
-  const pts = a => a.map(q=>P(...q).map(n=>n.toFixed(1)).join(",")).join(" ");
-  const cube = (x,y,z,w,d,h,col) => `<polygon fill="${col[0]}" points="${pts([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]])}"/><polygon fill="${col[1]}" points="${pts([[x,y+d,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x,y+d,z]])}"/><polygon fill="${col[2]}" points="${pts([[x+w,y,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x+w,y,z]])}"/>`;
-  const puffs = [[0,0,H],[50,0,H],[100,0,H],[150,0,H],[A,0,H],[0,50,H],[0,100,H],[0,B,H],[A,0,100],[A,0,50],[0,B,100],[0,B,50],[0,B,0],[50,B,0],[100,B,0],[150,B,0],[A,B,0],[A,100,0],[A,50,0],[A,0,0]]
-    .map(q=>{ const [x,y]=P(...q); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="23" fill="#FBF3F4" stroke="#DCC6CA" stroke-width="2.5"/>`; }).join("");
-  const legs = [[20,B-30],[A-36,B-30],[A-36,12]].map(([x,y])=>cube(x,y,-34,18,18,34,COL.r)).join("");
-  const face = (x,y,z) => cube(x,y,z,9,2,13,COL.o);
-  const head = cube(-72,B-40,H-96,58,56,60,COL.r) + face(-62,B+16,H-60) + face(-34,B+16,H-60) + cube(-52,B+10,H-116,14,10,18,COL.g);
-  const turn = level>=2 ? 22 : 6;
-  spots.forEach(q => { if(!q.twin) q.r = Math.random()*turn*2-turn; });
-  const faces = Object.entries(FACES).map(([name,F])=>{
-    const chars = spots.map((q,i)=>{
-      if(q.f!==name) return "";
-      const src = q.twin || q, id = spots.indexOf(src), t = id===target;
-      return `<g class="ch" data-i="${id}" data-t="${t?1:0}" transform="translate(${q.u.toFixed(1)} ${q.v.toFixed(1)}) rotate(${(F.turn+src.r).toFixed(0)})"><circle r="18"/><text>${t?"未":"末"}</text></g>`;
-    }).join("");
-    return `<g transform="matrix(${F.m.join(" ")})"><rect width="${F.w}" height="${F.h}" fill="${F.fill}"/>${[...Array(12)].map((_,k)=>`<path d="M${14+(k%4)*(F.w-40)/3} ${22+Math.floor(k/4)*(F.h-40)/2}q8-13 16 0q-4 8-9 2" fill="none" stroke="#e6d3d6" stroke-width="3" stroke-linecap="round"/>`).join("")}<clipPath id="c-${name}"><rect width="${F.w}" height="${F.h}"/></clipPath><g clip-path="url(#c-${name})">${chars}</g></g>`;
-  }).join("");
-  return `<svg viewBox="-206 -180 402 410" aria-label="ひつじの毛の中の文字">${legs}${puffs}${faces}${head}</svg>`;
+function sheepSvg(puffs, spots, target, level){
+  const turn = level>=3 ? 55 : level>=1 ? 30 : 10;
+  const chars = spots.map((q,i)=>{
+    const squash = Math.sqrt(1-(q.d*0.85)**2);   // 玉のふちほど、つぶれて見える
+    const rot = Math.random()*turn*2-turn, t = i===target;
+    return {puff:q.puff, html:`<g class="ch" data-i="${i}" data-t="${t?1:0}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${q.a.toFixed(0)}) scale(${squash.toFixed(2)} 1) rotate(${(rot-q.a).toFixed(0)})"><circle r="17"/><text>${t?"未":"末"}</text></g>`};
+  });
+  const body = puffs.map((p,i)=>`<ellipse cx="${p.x+3}" cy="${p.y+8}" rx="${p.r}" ry="${p.r}" fill="#B9989F" opacity=".45"/><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="url(#wool)" stroke="#D5BCC1" stroke-width="1.5"/>${chars.filter(c=>c.puff===i).map(c=>c.html).join("")}`).join("");
+  const leg = x => `<rect x="${x}" y="330" width="28" height="70" rx="12" fill="#6B4A45"/><rect x="${x}" y="382" width="28" height="18" rx="8" fill="#382F33"/>`;
+  const horn = (x,flip) => `<path transform="translate(${x} 282) scale(${flip} 1)" d="M0 0C-30-22-56 4-44 28C-36 44-14 36-20 22C-23 15-31 17-30 23" fill="none" stroke="#B88A31" stroke-width="13" stroke-linecap="round"/>`;
+  const face = `<g transform="translate(${HEAD.x} 0)">
+    <ellipse cx="-50" cy="320" rx="28" ry="13" transform="rotate(-24 -50 320)" fill="#E9BFAE"/><ellipse cx="50" cy="320" rx="28" ry="13" transform="rotate(24 50 320)" fill="#E9BFAE"/>
+    <ellipse cx="0" cy="336" rx="46" ry="54" fill="#F6DCCB" stroke="#C99E8C" stroke-width="2"/>
+    ${horn(-30,1)}${horn(30,-1)}
+    <circle cx="-22" cy="286" r="17" fill="url(#wool)"/><circle cx="22" cy="286" r="17" fill="url(#wool)"/><circle cx="0" cy="278" r="22" fill="url(#wool)"/>
+    <circle cx="-17" cy="328" r="6" fill="#382F33"/><circle cx="17" cy="328" r="6" fill="#382F33"/><circle cx="-15" cy="326" r="2" fill="#fff"/><circle cx="19" cy="326" r="2" fill="#fff"/>
+    <ellipse cx="-28" cy="349" rx="9" ry="6" fill="#EE8F8F" opacity=".7"/><ellipse cx="28" cy="349" rx="9" ry="6" fill="#EE8F8F" opacity=".7"/>
+    <path d="M-7 356Q0 363 7 356M0 360v9M0 369q-7 7-12 1M0 369q7 7 12 1" fill="none" stroke="#6B4A45" stroke-width="3" stroke-linecap="round"/>
+  </g>`;
+  return `<svg viewBox="0 20 420 395" aria-label="ひつじの毛の中の文字">
+    <defs><radialGradient id="wool" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#FCF4F1"/><stop offset="1" stop-color="#E6D2D5"/></radialGradient></defs>
+    <ellipse cx="215" cy="398" rx="180" ry="14" fill="#71102B" opacity=".13"/>
+    ${leg(120)}${leg(175)}${leg(260)}${leg(310)}
+    <circle cx="390" cy="210" r="28" fill="url(#wool)" stroke="#D5BCC1"/>
+    ${body}${face}</svg>`;
 }
 function findGame(){
   intro(0, `配達ひつじの毛に、<br>年賀状の<b class="hl">「未」</b>がまぎれた！<br>局員の君が回収しよう
-    <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。角にかくれることも</span>`, async ()=>{
+    <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。毛のふちにかくれることも</span>`, async ()=>{
     clearTimers();
     let found = 0, combo = 0, hintTimers = [], locked = true;
     const goldAt = Math.random()<0.3 ? 1+rand(GOAL-1) : -1;
@@ -414,19 +419,18 @@ function findGame(){
     const clock = clockStart(90, ()=>result(0,false,`回収できたのは ${found} / ${GOAL} 枚`));
     function board(){
       const level = found + (save.round-1);
-      const spots = place([16,22,28,33,38,42][Math.min(level,5)], level);
-      const originals = spots.filter(q=>!q.twin);
-      const onEdge = originals.filter(q=>q.edge);
-      const pickFrom = level>=1 && onEdge.length && Math.random()<0.5 ? onEdge : originals;
-      const target = spots.indexOf(pickFrom[rand(pickFrom.length)]);
-      $("#flock").innerHTML = sheepSvg(spots, target, level);
+      const puffs = makePuffs();
+      const spots = place([14,18,22,26,30,32][Math.min(level,5)], puffs);
+      // 2頭目からは、玉のふちの文字を答えにしやすくする
+      const rim = spots.map((q,i)=>i).filter(i=>spots[i].d>0.5);
+      const target = level>=1 && rim.length && Math.random()<0.6 ? rim[rand(rim.length)] : rand(spots.length);
+      $("#flock").innerHTML = sheepSvg(puffs, spots, target, level);
       app.querySelectorAll(".ch").forEach(g=>g.addEventListener("click",()=>tap(g)));
     }
     function hints(){
-      const names = {top:"背中の上",front:"おなか側",side:"おしり側"};
       hintTimers = [
-        setTimeout(()=>{ const g=$('.ch[data-t="1"]'); const f=g.closest("[clip-path]").getAttribute("clip-path").match(/c-(\w+)/)[1]; $("#msg").textContent = `ヒント：${names[f]}`; }, 10000),
-        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(g=>g.classList.add("hint")); $("#msg").textContent = "ここにいるよ！"; }, 18000),
+        setTimeout(()=>{ const b=$('.ch[data-t="1"]').getBoundingClientRect(), a=$("#flock").getBoundingClientRect(); $("#msg").textContent = `ヒント：${b.y<a.y+a.height/2?"上":"下"}の${b.x<a.x+a.width/2?"左":"右"}のほう`; }, 10000),
+        setTimeout(()=>{ $('.ch[data-t="1"]').classList.add("hint"); $("#msg").textContent = "ここにいるよ！"; }, 18000),
       ];
       timers.push(...hintTimers);
     }
@@ -434,7 +438,7 @@ function findGame(){
       if(locked) return;
       if(g.dataset.t!=="1"){ combo = 0; g.classList.add("miss"); shake($("#flock")); clock.penalty(2); $("#msg").textContent = "それは「末」（−2秒）"; SE.bad(); buzz(80); return; }
       locked = true; clock.paused = true; hintTimers.forEach(clearTimeout); found++; combo++;
-      app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("found"));
+      g.classList.add("found");
       burst(g); pop(g, combo>1?`${combo}連続！`:"回収！"); SE.good(); buzz(30);
       $("#got").textContent = found;
       if(found>=GOAL) return later(()=>result(0,true,`${GOAL}枚すべて回収しました`), 900);
@@ -583,13 +587,16 @@ const LUCK = [
 ];
 function omikuji(){
   clearTimers();
+  // 指で操作する端末で、動きのセンサーがあるときだけ「振る」を案内する
+  const canShake = !!window.DeviceMotionEvent && matchMedia("(pointer: coarse)").matches;
   screen(`${header("局長ひつじのおみくじ","←")}
   <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさま！</h2>
-  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">スマホを振って引こう</p><button class="btn" id="draw">振る準備をする</button><button class="link" id="tapdraw">振れないときはここをタップ</button></div>`);
+  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振って引こう":"ボタンを押して引こう"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
   wire();
-  let started = false, power = 0, last = null;
+  let started = false, sensed = false, power = 0, last = null;
   const onMotion = e => {
     const a = e.accelerationIncludingGravity; if(!a || a.x==null || started) return;
+    sensed = true;
     if(last){
       const d = Math.abs(a.x-last.x)+Math.abs(a.y-last.y)+Math.abs(a.z-last.z);
       if(d>14){ power++; const box=$("#box"); if(box){ box.classList.add("roll"); clearTimeout(box.t); box.t=setTimeout(()=>box.classList.remove("roll"),300); } SE.tick(); buzz(40); }
@@ -598,13 +605,17 @@ function omikuji(){
     last = {x:a.x,y:a.y,z:a.z};
   };
   motionOff = () => removeEventListener("devicemotion", onMotion);
+  const useButton = text => { motionOff(); $("#guide").textContent = text; const b=$("#draw"); b.hidden=false; b.textContent="おみくじを引く"; b.dataset.tap="1"; $("#tapdraw").hidden=true; };
   on("#draw", async ()=>{
-    let ok = "DeviceMotionEvent" in window;
-    try{ if(ok && DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ ok = false; }
+    if(!canShake || $("#draw").dataset.tap) return draw();
+    let ok = true;
+    try{ if(DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ ok = false; }
     if(!$("#guide")) return;
-    if(!ok){ $("#guide").textContent = "振る操作が使えないので、下をタップしてね"; return; }
+    if(!ok) return useButton("振る操作が使えないので、ボタンで引いてね");
     addEventListener("devicemotion", onMotion);
     $("#guide").textContent = "さあ、シャカシャカ振って！"; $("#draw").hidden = true;
+    // センサーの値が届かない端末は、ボタンに切り替える
+    later(()=>{ if(!sensed && !started) useButton("揺れを感知できないので、ボタンで引いてね"); }, 2000);
   });
   on("#tapdraw", ()=>draw());
   function draw(){
