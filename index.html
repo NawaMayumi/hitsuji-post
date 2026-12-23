@@ -234,10 +234,16 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 #box.roll.fast{animation-duration:.09s;box-shadow:0 0 0 8px #FFD75A88,12px 12px 0 var(--ox)}
 #box.out{animation:jump .4s ease-out;box-shadow:0 0 40px 14px #FFD75Acc}
 @keyframes jump{40%{transform:translateY(-18px) scale(1.12)}}
-#stick{position:absolute;left:50%;top:0;width:18px;height:0;margin-left:-9px;background:#F3E3BC;border:2px solid var(--gold);border-bottom:0;border-radius:4px 4px 0 0;opacity:0}
-#box.out #stick{height:34px;top:-38px;opacity:1;transition:all .35s cubic-bezier(.2,2,.4,1)}
-body.warming{background-color:var(--red);transition:background-color 2.3s ease-in}
-body.warming h2,body.warming #guide{color:#fff;transition:color 1s 1s}
+#stick{position:absolute;left:50%;bottom:100%;width:22px;height:0;margin-left:-11px;transition:height .25s cubic-bezier(.3,1.8,.5,1);background:#F3E3BC;border:2px solid var(--gold);border-bottom:0;border-radius:5px 5px 0 0;opacity:0}
+#box.drawn #stick{opacity:1}
+body.drawing #box{margin-top:76px}
+
+[hidden]{display:none!important}
+/* 引いた分だけ、おみくじから赤が広がる */
+#spread{position:fixed;inset:0;z-index:0;background:var(--red);pointer-events:none;clip-path:circle(0 at 50% 50%);transition:clip-path .25s ease-out}
+body.drawing #app{position:relative;z-index:1;background:transparent}
+body.drawing h2,body.drawing #guide,body.drawing .link{background:#fff;border-radius:10px;padding:4px 14px;width:fit-content;margin-left:auto;margin-right:auto}
+body.drawing .btn{border:3px solid #fff}
 body.lucky{background:var(--red)}
 body.lucky:before{content:"";position:fixed;left:50%;top:28%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,#0000 8deg 20deg);animation:spin 30s linear infinite,rays 1.2s ease-out;pointer-events:none}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -273,7 +279,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 
 let timers = [], motionOff = () => {};
 const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
-function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold,.conf").forEach(e=>e.remove()); }
+function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold,.conf,#spread").forEach(e=>e.remove()); }
 const later = (f,ms) => timers.push(setTimeout(f,ms));
 const every = (f,ms) => timers.push(setInterval(f,ms));
 const rand = n => Math.floor(Math.random()*n);
@@ -288,7 +294,7 @@ function fit(){
 }
 addEventListener("resize", fit);
 addEventListener("load", fit);
-function screen(html, cls=""){ document.body.classList.remove("warming"); document.body.classList.toggle("lucky", cls==="lucky"); app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+function screen(html, cls=""){ document.body.classList.remove("drawing"); document.body.classList.toggle("lucky", cls==="lucky"); app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
 
 /* ---- 音（初期はオフ） ---- */
 let sound = false, ac;
@@ -734,13 +740,29 @@ function omikuji(){
   <div id="box"><i id="stick"></i><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振ってください":"ボタンを押してください"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
   wire();
   let started = false, sensed = false, power = 0, last = null;
+  const STEPS = 12;
+  const spread = document.createElement("div"); spread.id = "spread"; document.body.appendChild(spread);
+  document.body.classList.add("drawing");
+  // p（0〜1）＝おみくじが箱から出ている割合。赤の広がりも同じ割合にする
+  const progress = p => {
+    const box = $("#box"), b = box.getBoundingClientRect(), x = b.left+b.width/2, y = b.top+b.height/2;
+    const max = Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y));
+    spread.style.clipPath = `circle(${p ? b.width/2 + p*(max-b.width/2) : 0}px at ${x}px ${y}px)`;
+    box.classList.toggle("drawn", p>0); $("#stick").style.height = p*64+"px";
+  };
+  const advance = () => {
+    if(started) return;
+    power = Math.min(STEPS, power+1); progress(power/STEPS);
+    const box = $("#box"); box.classList.add("roll"); clearTimeout(box.t); box.t = setTimeout(()=>box.classList.remove("roll"),300);
+    beep([300+power*55]); buzz(40);
+    if(power>=STEPS) finish();
+  };
   const onMotion = e => {
     const a = e.accelerationIncludingGravity; if(!a || a.x==null || started) return;
     sensed = true;
     if(last){
       const d = Math.abs(a.x-last.x)+Math.abs(a.y-last.y)+Math.abs(a.z-last.z);
-      if(d>14){ power++; const box=$("#box"); if(box){ box.classList.add("roll"); clearTimeout(box.t); box.t=setTimeout(()=>box.classList.remove("roll"),300); } SE.tick(); buzz(40); }
-      if(power>=9) draw();
+      if(d>14) advance();
     }
     last = {x:a.x,y:a.y,z:a.z};
   };
@@ -758,13 +780,16 @@ function omikuji(){
     later(()=>{ if(!sensed && !started) useButton("揺れを感知できないので、ボタンで引いてください"); }, 2000);
   });
   on("#tapdraw", ()=>draw());
+  let auto = false;
   function draw(){
-    if(started) return; started = true; motionOff();
+    if(started || auto) return; auto = true; motionOff();
+    $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#guide").textContent = "なにが出るかな…";
+    for(let i=1;i<=STEPS-power;i++) later(advance, i*190);
+  }
+  function finish(){
+    started = true; motionOff();
     $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#back").disabled = true;
-    const box = $("#box"); clearTimeout(box.t); box.classList.add("roll"); document.body.classList.add("warming"); $("#guide").textContent = "なにが出るかな…";
-    for(let i=0;i<10;i++) later(()=>{ beep([300+i*60]); buzz(25); }, i*140);
-    later(()=>{ box.classList.add("fast"); }, 800);
-    later(()=>{ box.classList.remove("roll","fast"); box.classList.add("out"); $("#guide").textContent = "出た！"; beep([880,1175]); buzz(80); burst(box); }, 1500);
+    const box = $("#box"); clearTimeout(box.t); box.classList.remove("roll"); box.classList.add("out"); $("#guide").textContent = "出た！"; beep([880,1175]); buzz(80); burst(box);
     later(()=>{
       // 出勤スタンプを先に使い、なければ金のひつじの券を使う
       if(save.done.every(Boolean)){ save.done = [false,false,false]; save.round++; }
@@ -778,8 +803,8 @@ function omikuji(){
         <h2 style="font-size:24px">あけまして<br>おめでとうございます</h2><p style="white-space:pre-line;margin-top:8px;line-height:1.9">${MESSAGE}</p><p style="margin-top:8px">2027年 元旦　${SENDER}</p>
         <button class="btn sub" id="home">郵便局にもどる</button>
       </div>`, "lucky");
-      wire(); on("#home",home); celebrate();
-    }, 2400);
+      spread.remove(); wire(); on("#home",home); celebrate();
+    }, 1100);
   }
 }
 
