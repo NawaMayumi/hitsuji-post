@@ -236,11 +236,12 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 @keyframes jump{40%{transform:translateY(-18px) scale(1.12)}}
 #stick{position:absolute;left:50%;top:0;width:18px;height:0;margin-left:-9px;background:#F3E3BC;border:2px solid var(--gold);border-bottom:0;border-radius:4px 4px 0 0;opacity:0}
 #box.out #stick{height:34px;top:-38px;opacity:1;transition:all .35s cubic-bezier(.2,2,.4,1)}
-.flash{position:fixed;inset:0;z-index:80;background:#fff;pointer-events:none;animation:flash .7s ease-out forwards}
-@keyframes flash{25%{opacity:1}from,to{opacity:0}}
+body.warming{background-color:var(--red);transition:background-color 2.3s ease-in}
+body.warming h2,body.warming #guide{color:#fff;transition:color 1s 1s}
 body.lucky{background:var(--red)}
-body.lucky:before{content:"";position:fixed;left:50%;top:28%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,#0000 8deg 20deg);animation:spin 30s linear infinite;pointer-events:none}
+body.lucky:before{content:"";position:fixed;left:50%;top:28%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,#0000 8deg 20deg);animation:spin 30s linear infinite,rays 1.2s ease-out;pointer-events:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rays{from{opacity:0}}
 html:has(body.lucky){background:var(--red)}
 #app.lucky{color:#fff;z-index:1}
 #app.lucky h2,#app.lucky .note{color:#fff}
@@ -253,7 +254,7 @@ html:has(body.lucky){background:var(--red)}
 @keyframes stampin{from{transform:scale(4) rotate(-20deg);opacity:0}}
 .conf{position:fixed;top:-24px;z-index:70;pointer-events:none;animation:fall linear both}
 @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(720deg)}}
-@media (prefers-reduced-motion:reduce){.conf,.flash{display:none}}
+@media (prefers-reduced-motion:reduce){.conf{display:none}}
 </style>
 </head>
 <body>
@@ -272,7 +273,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 
 let timers = [], motionOff = () => {};
 const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
-function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold,.conf,.flash").forEach(e=>e.remove()); }
+function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold,.conf").forEach(e=>e.remove()); }
 const later = (f,ms) => timers.push(setTimeout(f,ms));
 const every = (f,ms) => timers.push(setInterval(f,ms));
 const rand = n => Math.floor(Math.random()*n);
@@ -287,7 +288,7 @@ function fit(){
 }
 addEventListener("resize", fit);
 addEventListener("load", fit);
-function screen(html, cls=""){ document.body.classList.toggle("lucky", cls==="lucky"); app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+function screen(html, cls=""){ document.body.classList.remove("warming"); document.body.classList.toggle("lucky", cls==="lucky"); app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
 
 /* ---- 音（初期はオフ） ---- */
 let sound = false, ac;
@@ -760,11 +761,10 @@ function omikuji(){
   function draw(){
     if(started) return; started = true; motionOff();
     $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#back").disabled = true;
-    const box = $("#box"); clearTimeout(box.t); box.classList.add("roll"); $("#guide").textContent = "なにが出るかな…";
+    const box = $("#box"); clearTimeout(box.t); box.classList.add("roll"); document.body.classList.add("warming"); $("#guide").textContent = "なにが出るかな…";
     for(let i=0;i<10;i++) later(()=>{ beep([300+i*60]); buzz(25); }, i*140);
     later(()=>{ box.classList.add("fast"); }, 800);
     later(()=>{ box.classList.remove("roll","fast"); box.classList.add("out"); $("#guide").textContent = "出た！"; beep([880,1175]); buzz(80); burst(box); }, 1500);
-    later(()=>{ const f = document.createElement("div"); f.className = "flash"; document.body.appendChild(f); setTimeout(()=>f.remove(), 700); }, 2200);
     later(()=>{
       // 出勤スタンプを先に使い、なければ金のひつじの券を使う
       if(save.done.every(Boolean)){ save.done = [false,false,false]; save.round++; }
