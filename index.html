@@ -152,11 +152,11 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 .flock{margin:0 6px}
 .flock svg{display:block;width:100%;max-height:calc(100dvh - 190px)}
 .ch{cursor:pointer}
-.ch circle{fill:transparent}
-.ch text{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:27px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
-.ch.found circle{fill:var(--red)}.ch.found text{fill:#fff}
-.ch.miss circle{fill:#f5c4c9}
-.ch.hint circle{fill:#F2CF7C;animation:blink .5s infinite alternate}
+.ch rect{fill:transparent}
+.ch text{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:32px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.ch.found rect{fill:var(--red)}.ch.found text{fill:#fff}
+.ch.miss rect{fill:#f5c4c9}
+.ch.hint rect{fill:#F2CF7C;animation:blink .5s infinite alternate}
 @keyframes blink{to{opacity:.35}}
 .cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
 .hagaki{position:relative;width:calc(50% - 5px);aspect-ratio:100/148;max-height:36dvh;background:#fffef9;border:1px solid #d9d0c3;border-radius:3px;box-shadow:0 5px 0 #d9d0c3;overflow:hidden;animation:enter .3s ease-out backwards}
@@ -401,63 +401,100 @@ function clockStart(sec, onEnd){
 
 /* ---- 1. もこもこ集荷 ---- */
 const GOAL = 5;
-// もこもこの玉を奥（上）から手前（下）へ重ねて羊にする
-const HEAD = {x:88, y:322};
-function makePuffs(){
-  const list = [];
-  for(let row=0; row<7; row++){
-    const y = 78 + row*45;
-    for(let col=0; col<8; col++){
-      const x = 34 + col*56 + (row%2)*28;
-      if(((x-212)/172)**2 + ((y-212)/142)**2 > 1.04) continue;
-      list.push({x:x+Math.random()*10-5, y:y+Math.random()*10-5, r:40+Math.random()*9});
-    }
+// 立方体を積んだ、段差のある羊（x＝幅、y＝体の長さ、z＝高さ。顔は y の手前側）
+const U = 40, K = .866, SW = 5, SL = 7;
+const iso2 = (x,y,z) => [(x-y)*K*U, ((x+y)*.5-z)*U];
+function buildSheep(){
+  const set = new Set(), add = (x,y,z) => set.add(x+","+y+","+z), has = (x,y,z) => set.has(x+","+y+","+z);
+  const corner = (x,y) => (x===0||x===SW-1) && (y===0||y===SL-1);
+  for(let x=0;x<SW;x++) for(let y=0;y<SL;y++) for(let z=0;z<3;z++) if(!(corner(x,y) && z!==1)) add(x,y,z);
+  // 背中と横のでこぼこ
+  for(let x=0;x<SW;x++) for(let y=0;y<SL;y++){
+    if(!corner(x,y) && Math.random()<.55){ add(x,y,3); if(x>0 && x<SW-1 && y>0 && y<SL-1 && Math.random()<.3) add(x,y,4); }
   }
-  return list.sort((a,b)=>a.y-b.y);
+  for(let y=1;y<SL-1;y++) if(Math.random()<.4) add(SW,y,1+rand(2));
+  const cubes = [...set].map(k=>k.split(",").map(Number)).sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
+  const faces = [];
+  cubes.forEach(([x,y,z],order)=>{
+    // m は面の上の座標（0〜U）を画面に写す
+    const face = (type, o, ux, uy, vx, vy, fill) => faces.push({key:type+x+","+y+","+z, type, x, y, z, order, fill, m:[ux,uy,vx,vy,o[0],o[1]]});
+    if(!has(x,y,z+1)) face("t", iso2(x,y,z+1), K,.5, -K,.5, "#FFFCFB");
+    if(!has(x,y+1,z)) face("f", iso2(x,y+1,z+1), K,.5, 0,1, "#F1E6E6");
+    if(!has(x+1,y,z)) face("s", iso2(x+1,y+1,z+1), K,-.5, 0,1, "#E2D2D4");
+  });
+  return faces;
 }
-// 手前の玉に隠れない場所にだけ文字を置く
-function place(count, puffs){
-  const spots = [];
-  for(let t=0; spots.length<count && t<9000; t++){
-    const i = rand(puffs.length), p = puffs[i];
-    const a = Math.random()*Math.PI*2, d = Math.sqrt(Math.random())*(p.r-11);
-    const x = p.x+Math.cos(a)*d, y = p.y+Math.sin(a)*d;
-    if(puffs.slice(i+1).some(q=>Math.hypot(q.x-x,q.y-y) < q.r+13)) continue;
-    if(Math.hypot(HEAD.x-x, HEAD.y-y) < 82) continue;
-    if(spots.some(q=>Math.hypot(q.x-x,q.y-y) < 33)) continue;
-    spots.push({x, y, puff:i, a:a*180/Math.PI, d:d/p.r});
+const at = (f,u,v) => [f.m[4]+f.m[0]*u+f.m[2]*v, f.m[5]+f.m[1]*u+f.m[3]*v];
+const poly = f => [at(f,0,0), at(f,U,0), at(f,U,U), at(f,0,U)];
+function inside([px,py], pts){
+  let hit = false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const [xi,yi]=pts[i], [xj,yj]=pts[j];
+    if((yi>py)!==(yj>py) && px < (xj-xi)*(py-yi)/(yj-yi)+xi) hit = !hit;
+  }
+  return hit;
+}
+// 手前の立方体や顔に隠れていない面だけに文字を置く
+function visibleFaces(faces){
+  const headArea = [iso2(.6,SL+1,3.3), iso2(4.4,SL+1,3.3), iso2(4.4,SL,3.3), iso2(4.4,SL,.6), iso2(4.4,SL+1,.2), iso2(.6,SL+1,.2)];
+  return faces.filter(f=>{
+    const samples = [[.5,.5],[.2,.2],[.8,.2],[.8,.8],[.2,.8]].map(([a,b])=>at(f,a*U,b*U));
+    return !samples.some(pt => inside(pt, headArea) || faces.some(g=>g.order>f.order && inside(pt, poly(g))));
+  });
+}
+function place(count, faces, level){
+  const open = shuffle(visibleFaces(faces)), byKey = new Map(open.map(f=>[f.key,f])), used = new Set(), spots = [];
+  // 角で折れ曲がる文字（上の面と前の面、前の面と横の面）
+  const edges = level<1 ? 1 : 2+Math.floor(level/2);
+  for(const f of open){
+    if(spots.length>=edges) break;
+    if(f.type!=="f" || used.has(f.key)) continue;
+    const top = byKey.get("t"+f.key.slice(1)), side = byKey.get("s"+f.key.slice(1));
+    const pair = top && !used.has(top.key) && Math.random()<.6 ? [{f:top,u:U/2,v:U},{f,u:U/2,v:0}]
+               : side && !used.has(side.key) ? [{f,u:U,v:U/2},{f:side,u:0,v:U/2}] : null;
+    if(!pair) continue;
+    pair.forEach(q=>used.add(q.f.key)); spots.push({edge:true, parts:pair});
+  }
+  for(const f of open){
+    if(spots.length>=count) break;
+    if(used.has(f.key)) continue;
+    used.add(f.key); spots.push({parts:[{f,u:U/2,v:U/2}]});
   }
   return spots;
 }
-function sheepSvg(puffs, spots, target, level){
-  const turn = level>=3 ? 55 : level>=1 ? 30 : 10;
-  const chars = spots.map((q,i)=>{
-    const squash = Math.sqrt(1-(q.d*0.85)**2);   // 玉のふちほど、つぶれて見える
+function sheepSvg(faces, spots, target, level){
+  const turn = level>=3 ? 40 : level>=1 ? 20 : 5;
+  const marks = {};
+  spots.forEach((s,i)=>{
     const rot = Math.random()*turn*2-turn, t = i===target;
-    return {puff:q.puff, html:`<g class="ch" data-i="${i}" data-t="${t?1:0}" transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${q.a.toFixed(0)}) scale(${squash.toFixed(2)} 1) rotate(${(rot-q.a).toFixed(0)})"><circle r="17"/><text>${t?"未":"末"}</text></g>`};
+    s.parts.forEach(q=>{
+      (marks[q.f.key] = marks[q.f.key]||[]).push(`<g class="ch" data-i="${i}" data-t="${t?1:0}"><rect x="${q.u-U/2}" y="${q.v-U/2}" width="${U}" height="${U}"/><text transform="translate(${q.u} ${q.v}) rotate(${((q.f.type==="t"?-45:0)+rot).toFixed(0)})${q.f.type==="t"?" scale(.95 1.3)":""}">${t?"未":"末"}</text></g>`);
+    });
   });
-  const body = puffs.map((p,i)=>`<ellipse cx="${p.x+3}" cy="${p.y+8}" rx="${p.r}" ry="${p.r}" fill="#B9989F" opacity=".45"/><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="url(#wool)" stroke="#D5BCC1" stroke-width="1.5"/>${chars.filter(c=>c.puff===i).map(c=>c.html).join("")}`).join("");
-  const leg = x => `<rect x="${x}" y="330" width="28" height="70" rx="12" fill="#6B4A45"/><rect x="${x}" y="382" width="28" height="18" rx="8" fill="#382F33"/>`;
-  const horn = (x,flip) => `<path transform="translate(${x} 282) scale(${flip} 1)" d="M0 0C-30-22-56 4-44 28C-36 44-14 36-20 22C-23 15-31 17-30 23" fill="none" stroke="#B88A31" stroke-width="13" stroke-linecap="round"/>`;
-  const face = `<g transform="translate(${HEAD.x} 0)">
-    <ellipse cx="-50" cy="320" rx="28" ry="13" transform="rotate(-24 -50 320)" fill="#E9BFAE"/><ellipse cx="50" cy="320" rx="28" ry="13" transform="rotate(24 50 320)" fill="#E9BFAE"/>
-    <ellipse cx="0" cy="336" rx="46" ry="54" fill="#F6DCCB" stroke="#C99E8C" stroke-width="2"/>
-    ${horn(-30,1)}${horn(30,-1)}
-    <circle cx="-22" cy="286" r="17" fill="url(#wool)"/><circle cx="22" cy="286" r="17" fill="url(#wool)"/><circle cx="0" cy="278" r="22" fill="url(#wool)"/>
-    <circle cx="-17" cy="328" r="6" fill="#382F33"/><circle cx="17" cy="328" r="6" fill="#382F33"/><circle cx="-15" cy="326" r="2" fill="#fff"/><circle cx="19" cy="326" r="2" fill="#fff"/>
-    <ellipse cx="-28" cy="349" rx="9" ry="6" fill="#EE8F8F" opacity=".7"/><ellipse cx="28" cy="349" rx="9" ry="6" fill="#EE8F8F" opacity=".7"/>
-    <path d="M-7 356Q0 363 7 356M0 360v9M0 369q-7 7-12 1M0 369q7 7 12 1" fill="none" stroke="#6B4A45" stroke-width="3" stroke-linecap="round"/>
-  </g>`;
-  return `<svg viewBox="0 20 420 395" aria-label="ひつじの毛の中の文字">
-    <defs><radialGradient id="wool" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#FCF4F1"/><stop offset="1" stop-color="#E6D2D5"/></radialGradient></defs>
-    <ellipse cx="215" cy="398" rx="180" ry="14" fill="#71102B" opacity=".13"/>
-    ${leg(120)}${leg(175)}${leg(260)}${leg(310)}
-    <circle cx="390" cy="210" r="28" fill="url(#wool)" stroke="#D5BCC1"/>
-    ${body}${face}</svg>`;
+  const pt = a => a.map(n=>n.toFixed(1)).join(",");
+  const box = (x,y,z,w,d,h,col) => { const X=x+w,Y=y+d,Z=z+h, g=a=>a.map(q=>pt(iso2(...q))).join(" ");
+    return `<polygon fill="${col[0]}" points="${g([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]])}"/><polygon fill="${col[1]}" points="${g([[x,Y,Z],[X,Y,Z],[X,Y,z],[x,Y,z]])}"/><polygon fill="${col[2]}" points="${g([[X,y,Z],[X,Y,Z],[X,Y,z],[X,y,z]])}"/>`; };
+  // 床のマス目と、えんじ色の影
+  let floor = "";
+  for(let n=-1;n<=10;n++){
+    if(n<=7) floor += `<path d="M${pt(iso2(n,-1,-1.2))}L${pt(iso2(n,9,-1.2))}"/>`;
+    floor += `<path d="M${pt(iso2(-1,n,-1.2))}L${pt(iso2(7,n,-1.2))}"/>`;
+  }
+  const shadow = `<polygon fill="#71102B" points="${[[1,0],[6.6,0],[6.6,6],[5.6,6],[5.6,7],[1,7]].map(([x,y])=>pt(iso2(x,y,-1.2))).join(" ")}"/>`;
+  const legs = [[.4,.6],[3.8,.6],[.4,5.6],[3.8,5.6]].map(([x,y])=>box(x,y,-1.2,.8,.8,1.2,COL.r)).join("");
+  const body = faces.map(f=>`<g transform="matrix(${f.m.map(n=>n.toFixed(3)).join(" ")})"><rect width="${U}" height="${U}" fill="${f.fill}" stroke="${f.fill}" stroke-width=".8"/>${marks[f.key]?`<g clip-path="url(#cell)">${marks[f.key].join("")}</g>`:""}</g>`).join("");
+  const eye = x => box(x, SL+1, 1.9, .45, .06, .5, COL.o);
+  const head = box(1,SL,1,3,1,2,COL.r) + eye(1.5) + eye(3.05) + box(.45,SL+.2,2.3,.55,.6,.5,COL.r) + box(4,SL+.2,2.3,.55,.6,.5,COL.r) + box(1.7,SL,3,1.6,.9,.45,COL.w) + box(2.4,SL+1,.75,.2,.2,.3,COL.g) + box(2.15,SL+.9,.15,.7,.6,.65,COL.g);
+  const all = [[-1,-1,-1.2],[7,-1,-1.2],[-1,10,-1.2],[7,10,-1.2],[0,0,5],[SW,0,5]].map(q=>iso2(...q));
+  const xs = all.map(a=>a[0]), ys = all.map(a=>a[1]);
+  const vx = -(SL+.4)*K*U, vw = (SL+.4+SW+1.1)*K*U;
+  return `<svg viewBox="${vx.toFixed(0)} ${(-4.5*U).toFixed(0)} ${vw.toFixed(0)} ${(12.2*U).toFixed(0)}" aria-label="ひつじの毛の中の文字">
+    <defs><clipPath id="cell"><rect width="${U}" height="${U}"/></clipPath></defs>
+    <g stroke="#E7E5E6" stroke-width="1" fill="none">${floor}</g>${shadow}${legs}${body}${head}</svg>`;
 }
 function findGame(){
   intro(0, `配達ひつじの毛に、<br>年賀状の<b class="hl">「未」</b>がまぎれた！<br>局員の君が回収しよう
-    <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。毛のふちにかくれることも</span>`, async ()=>{
+    <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。ブロックの角で曲がることも</span>`, async ()=>{
     clearTimers();
     let found = 0, combo = 0, hintTimers = [], locked = true;
     const goldAt = Math.random()<0.3 ? 1+rand(GOAL-1) : -1;
@@ -467,18 +504,18 @@ function findGame(){
     const clock = clockStart(90, ()=>result(0,false,`回収できたのは ${found} / ${GOAL} 枚`));
     function board(){
       const level = found + (save.round-1);
-      const puffs = makePuffs();
-      const spots = place([14,18,22,26,30,32][Math.min(level,5)], puffs);
-      // 2頭目からは、玉のふちの文字を答えにしやすくする
-      const rim = spots.map((q,i)=>i).filter(i=>spots[i].d>0.5);
-      const target = level>=1 && rim.length && Math.random()<0.6 ? rim[rand(rim.length)] : rand(spots.length);
-      $("#flock").innerHTML = sheepSvg(puffs, spots, target, level);
+      const faces = buildSheep();
+      const spots = place([14,18,22,26,30,32][Math.min(level,5)], faces, level);
+      // 2頭目からは、角の文字も答えになりやすくする
+      const onEdge = spots.map((q,i)=>i).filter(i=>spots[i].edge);
+      const target = level>=1 && onEdge.length && Math.random()<.35 ? onEdge[rand(onEdge.length)] : rand(spots.length);
+      $("#flock").innerHTML = sheepSvg(faces, spots, target, level);
       app.querySelectorAll(".ch").forEach(g=>g.addEventListener("click",()=>tap(g)));
     }
     function hints(){
       hintTimers = [
         setTimeout(()=>{ const b=$('.ch[data-t="1"]').getBoundingClientRect(), a=$("#flock").getBoundingClientRect(); $("#msg").textContent = `ヒント：${b.y<a.y+a.height/2?"上":"下"}の${b.x<a.x+a.width/2?"左":"右"}のほう`; }, 10000),
-        setTimeout(()=>{ $('.ch[data-t="1"]').classList.add("hint"); $("#msg").textContent = "ここにいるよ！"; }, 18000),
+        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("hint")); $("#msg").textContent = "ここにいるよ！"; }, 18000),
       ];
       timers.push(...hintTimers);
     }
@@ -486,7 +523,7 @@ function findGame(){
       if(locked) return;
       if(g.dataset.t!=="1"){ combo = 0; g.classList.add("miss"); shake($("#flock")); clock.penalty(2); $("#msg").textContent = "それは「末」（−2秒）"; SE.bad(); buzz(80); return; }
       locked = true; clock.paused = true; hintTimers.forEach(clearTimeout); found++; combo++;
-      g.classList.add("found");
+      app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("found"));
       burst(g); pop(g, combo>1?`${combo}連続！`:"回収！"); SE.good(); buzz(30);
       $("#got").textContent = found;
       if(found>=GOAL) return later(()=>result(0,true,`${GOAL}枚すべて回収しました`), 900);
