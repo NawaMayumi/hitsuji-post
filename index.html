@@ -146,6 +146,47 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 .legs{padding-top:6px}.legs i{height:14px}
 .head{height:52px}.head:before,.head:after{top:16px}
 @media (min-width:768px){.art{height:360px}}
+.link{background:none;border:0;text-decoration:underline;font-size:12px;color:var(--muted);min-height:36px;margin-top:6px}
+.story-t{font-size:16px;line-height:2;margin:10px 0}
+.art-wrap .art{height:min(30vh,260px)}
+.flock{margin:0 6px}
+.flock svg{display:block;width:100%;max-height:calc(100dvh - 190px)}
+.ch{cursor:pointer}
+.ch circle{fill:transparent}
+.ch text{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:28px;text-anchor:middle;dominant-baseline:central;fill:var(--text)}
+.ch.found circle{fill:var(--red)}.ch.found text{fill:#fff}
+.ch.miss circle{fill:#f5c4c9}
+.ch.hint circle{fill:#F2CF7C;animation:blink .5s infinite alternate}
+@keyframes blink{to{opacity:.35}}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
+.hagaki{position:relative;width:calc(50% - 5px);aspect-ratio:100/148;max-height:36dvh;background:#fffef9;border:1px solid #d9d0c3;border-radius:3px;box-shadow:0 5px 0 #d9d0c3;overflow:hidden;animation:enter .3s ease-out backwards}
+.hagaki .nenga{position:absolute;top:0;left:0;right:0;height:5px;background:var(--red);font-size:0}
+.hagaki .g,.hagaki .b,.hagaki .d{position:absolute;writing-mode:vertical-rl;text-align:start;white-space:nowrap}
+.hagaki .g{right:7%;top:8%;font-size:clamp(17px,5.4vw,22px);color:var(--red);line-height:1.25;letter-spacing:.04em}
+.hagaki .b{right:42%;top:12%;font-size:clamp(10px,3vw,12px);line-height:1.9}
+.hagaki .d{left:7%;top:12%;font-size:11px}
+.hagaki .art-s{position:absolute;left:4%;bottom:3%;width:36%;opacity:.95}
+.hagaki .art-s svg{width:100%;height:auto;display:block}
+.hagaki.bad{border:3px solid var(--red)}
+.hagaki mark{background:#FFE27A;color:var(--red);outline:3px solid var(--red);border-radius:45%}
+.hagaki .slam{right:6px;bottom:10px;font-size:15px}
+#after{position:sticky;bottom:8px;z-index:5}
+.sheet{background:#fff;box-shadow:0 -10px 20px #0002;border-radius:10px;padding:10px 10px 14px;margin-top:10px}
+.sheet .why{margin-top:0}.sheet .btn{margin-top:10px}
+.fix{font-size:17px;margin:4px 0;line-height:1.9}.fix span,.fix strong{display:block}.fix strong{color:var(--red)}.fix mark{background:#FFE27A;color:var(--red);font-weight:700;font-size:22px}
+.lot{width:32%;height:96px;padding:0;overflow:hidden;background:#fffef9;border:1px solid #d9d0c3}
+.lot .zip{position:absolute;top:6px;right:5px;display:flex;gap:2px}
+.lot .zip i{width:6px;height:9px;border:1px solid var(--red)}
+.lot .stamp-n{position:absolute;top:20px;left:5px;border:2px solid var(--red);color:var(--red);font-size:10px;line-height:1.2;writing-mode:vertical-rl;padding:2px 1px}
+.lot .to{position:absolute;top:26px;left:26px;right:2px;font-size:13px;white-space:nowrap}
+.lot .kuji{position:absolute;left:0;right:0;bottom:0;background:#FBE9E4;border-top:2px solid var(--red);padding:1px 0 3px}
+.lot .kuji small{font-size:9px;line-height:1.1}
+.lot .kuji strong{font-size:18px;letter-spacing:.04em;color:var(--text)}
+.lot.hit .kuji{background:#FFE27A}
+.lot.miss .kuji{background:#f5c4c9}
+#box{width:110px;height:190px;writing-mode:horizontal-tb;border-radius:14px}
+#box span{writing-mode:vertical-rl;white-space:nowrap;font-size:30px;font-weight:700;letter-spacing:.15em}
+.shake-msg{font-size:16px;font-weight:700;color:var(--ox);margin-top:8px}
 </style>
 </head>
 <body>
@@ -162,8 +203,9 @@ let save = {done:[false,false,false], round:1, bonus:0};
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch(e) {}
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e) {} };
 
-let timers = [];
-function clearTimers(){ timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold").forEach(e=>e.remove()); }
+let timers = [], motionOff = () => {};
+const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold").forEach(e=>e.remove()); }
 const later = (f,ms) => timers.push(setTimeout(f,ms));
 const every = (f,ms) => timers.push(setInterval(f,ms));
 const rand = n => Math.floor(Math.random()*n);
@@ -229,7 +271,6 @@ const sheep = (k="w") => iso(sheepBoxes(k), k==="g"?"金のひつじ":"ブロッ
 const mailbox = () => iso([[0,0,0,5,5,1,"r"],[1.5,1.5,1,2,2,3,"r"],[0,0,4,5,5,5,"r"],[1,5,6.6,3,.2,.8,"w"],[2,2,9,1,1,2,"g"]], "赤いポスト");
 const letters = () => iso([[0,0,0,7,5,1,"w"],[.4,.4,1,7,5,1,"w"],[.8,.8,2,7,5,1,"w"],[5.8,1.4,3,1.4,1.8,.2,"r"]], "年賀状の束");
 
-/* ---- ホーム ---- */
 const JOBS = [
   {sign:"集荷係", name:"もこもこ集荷", desc:"配達ひつじの毛にまぎれた「未」の年賀状を5枚回収", icon:()=>sheep(), start:findGame},
   {sign:"検査係", name:"投函前チェック", desc:"マナー違反の年賀状を差し戻す（6問中4問正解）", icon:letters, start:ngGame},
@@ -238,6 +279,18 @@ const JOBS = [
 const header = (title, back="←") => `<div class="sign"><button id="back" aria-label="もどる">${back}</button><b>〒 ${title}</b><button id="snd" aria-label="音の切り替え" aria-pressed="${sound}">${soundLabel()}</button></div>`;
 function wire(){ on("#back",home); on("#snd",()=>{ sound=!sound; $("#snd").textContent=soundLabel(); $("#snd").setAttribute("aria-pressed",sound); SE.good(); }); }
 
+function prologue(page=0){
+  clearTimers();
+  const pages = [
+    `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t">ここは、ひつじたちの郵便局。<br>元日の朝、年賀状が山のように届いて<br><b class="hl">局長ひつじは大ピンチ！</b></p>`,
+    `<div style="width:150px;margin:0 auto">${sheep()}</div><p class="story-t">「そこの君！<br>今日だけ<b class="hl">局員</b>になってくれない？」<br><br>3つの仕事を終えたら<br>お礼に<b class="hl">開運おみくじ</b>をあげよう</p>`,
+  ];
+  screen(`<div class="sign"><b>〒 ひつじ郵便局</b><button id="skip">とばす</button></div><div class="awning"></div>
+    <div class="pad center" style="margin:auto 0;padding-bottom:24px"><h1 style="font-size:24px;margin-bottom:12px">${page===0?"あけましておめでとう":"局長からのお願い"}</h1>${pages[page]}
+    <button class="btn" id="nx">${page===0?"つぎへ ▶":"働きはじめる！"}</button></div>`);
+  const done = () => { save.seen = true; store(); home(); };
+  on("#skip", done); on("#nx", ()=> page===0 ? prologue(1) : done());
+}
 function home(){
   clearTimers();
   const count = save.done.filter(Boolean).length, ready = count===3 || save.bonus>0;
@@ -251,10 +304,11 @@ function home(){
     <p class="center lead">3つの仕事で、おみくじをゲット！</p>
     <div class="jobs">${JOBS.map((j,i)=>`<button class="job" data-i="${i}">${j.icon()}<b>${j.name}</b><span class="stamp ${save.done[i]?"on":""}">${save.done[i]?"済":"▶"}</span></button>`).join("")}</div>
     <button class="btn" id="omi" ${ready?"":"disabled"}>${ready?"開運おみくじを引く":`おみくじまで あと${3-count}つ`}</button>
-    <p class="center from">2027年 元旦　${SENDER}より</p>
+    <p class="center from">2027年 元旦　${SENDER}より　<button class="link" id="story">あらすじ</button></p>
   </div>`, "home");
   app.querySelectorAll(".job").forEach(b=>b.onclick=()=>JOBS[b.dataset.i].start());
   on("#omi", omikuji);
+  on("#story", ()=>prologue(0));
 }
 
 function intro(i, html, go){
@@ -299,120 +353,169 @@ function clockStart(sec, onEnd){
 
 /* ---- 1. もこもこ集荷 ---- */
 const GOAL = 5;
+// 羊の胴体（立方体）の見えている3面。u,v は面の上の座標
+const A = 200, B = 150, H = 150, C = 0.866;
+const FACES = {
+  top:  {w:A, h:B, m:[C,.5,-C,.5,0,-H], fill:"#FFFDFD", turn:-45},
+  front:{w:A, h:H, m:[C,.5,0,1,-B*C,B*.5-H], fill:"#F4E9EA", turn:0},
+  side: {w:B, h:H, m:[C,-.5,0,1,(A-B)*C,(A+B)*.5-H], fill:"#E3D3D6", turn:0},
+};
+function place(count, level){
+  const spots = [];
+  const far = (f,u,v) => spots.every(q => q.f!==f || Math.hypot(q.u-u,q.v-v) > 34);
+  // 角をまたぐ文字（上と前の角、前と横の角）
+  const edges = level<1 ? 1 : 2+Math.floor(level/2);
+  for(let t=0; spots.length<edges && t<500; t++){
+    const over = Math.random()*14-7;
+    const s = Math.random()<0.5 ? {f:"top", u:24+rand(A-48), v:B+over, to:["front",0,-B]} : {f:"front", u:A+over, v:24+rand(H-48), to:["side",-A,0]};
+    const u2 = s.u+s.to[1], v2 = s.v+s.to[2];
+    if(far(s.f,s.u,s.v) && far(s.to[0],u2,v2)){
+      s.edge = true; spots.push(s, {f:s.to[0], u:u2, v:v2, twin:s});
+    }
+  }
+  const total = () => spots.filter(q=>!q.twin).length;
+  for(let t=0; total()<count && t<4000; t++){
+    const f = ["top","front","side"][rand(3)], F = FACES[f];
+    const u = 20+Math.random()*(F.w-40), v = 20+Math.random()*(F.h-40);
+    if(far(f,u,v)) spots.push({f,u,v});
+  }
+  return spots;
+}
+function sheepSvg(spots, target, level){
+  const P = (x,y,z) => [(x-y)*C, (x+y)*.5-z];
+  const pts = a => a.map(q=>P(...q).map(n=>n.toFixed(1)).join(",")).join(" ");
+  const cube = (x,y,z,w,d,h,col) => `<polygon fill="${col[0]}" points="${pts([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]])}"/><polygon fill="${col[1]}" points="${pts([[x,y+d,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x,y+d,z]])}"/><polygon fill="${col[2]}" points="${pts([[x+w,y,z+h],[x+w,y+d,z+h],[x+w,y+d,z],[x+w,y,z]])}"/>`;
+  const puffs = [[0,0,H],[50,0,H],[100,0,H],[150,0,H],[A,0,H],[0,50,H],[0,100,H],[0,B,H],[A,0,100],[A,0,50],[0,B,100],[0,B,50],[0,B,0],[50,B,0],[100,B,0],[150,B,0],[A,B,0],[A,100,0],[A,50,0],[A,0,0]]
+    .map(q=>{ const [x,y]=P(...q); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="23" fill="#FBF3F4" stroke="#DCC6CA" stroke-width="2.5"/>`; }).join("");
+  const legs = [[20,B-30],[A-36,B-30],[A-36,12]].map(([x,y])=>cube(x,y,-34,18,18,34,COL.r)).join("");
+  const face = (x,y,z) => cube(x,y,z,9,2,13,COL.o);
+  const head = cube(-72,B-40,H-96,58,56,60,COL.r) + face(-62,B+16,H-60) + face(-34,B+16,H-60) + cube(-52,B+10,H-116,14,10,18,COL.g);
+  const turn = level>=2 ? 22 : 6;
+  spots.forEach(q => { if(!q.twin) q.r = Math.random()*turn*2-turn; });
+  const faces = Object.entries(FACES).map(([name,F])=>{
+    const chars = spots.map((q,i)=>{
+      if(q.f!==name) return "";
+      const src = q.twin || q, id = spots.indexOf(src), t = id===target;
+      return `<g class="ch" data-i="${id}" data-t="${t?1:0}" transform="translate(${q.u.toFixed(1)} ${q.v.toFixed(1)}) rotate(${(F.turn+src.r).toFixed(0)})"><circle r="18"/><text>${t?"未":"末"}</text></g>`;
+    }).join("");
+    return `<g transform="matrix(${F.m.join(" ")})"><rect width="${F.w}" height="${F.h}" fill="${F.fill}"/>${[...Array(12)].map((_,k)=>`<path d="M${14+(k%4)*(F.w-40)/3} ${22+Math.floor(k/4)*(F.h-40)/2}q8-13 16 0q-4 8-9 2" fill="none" stroke="#e6d3d6" stroke-width="3" stroke-linecap="round"/>`).join("")}<clipPath id="c-${name}"><rect width="${F.w}" height="${F.h}"/></clipPath><g clip-path="url(#c-${name})">${chars}</g></g>`;
+  }).join("");
+  return `<svg viewBox="-206 -180 402 410" aria-label="ひつじの毛の中の文字">${legs}${puffs}${faces}${head}</svg>`;
+}
 function findGame(){
-  intro(0, `毛の中の<b class="hl">「未」</b>を見つけよう
-    <div class="pair"><b class="hl">未</b><b>末</b></div>上が短いのが「未」`, async ()=>{
+  intro(0, `配達ひつじの毛に、<br>年賀状の<b class="hl">「未」</b>がまぎれた！<br>局員の君が回収しよう
+    <div class="pair"><b class="hl">未</b><b>末</b></div><span class="note">上が短いのが「未」。角にかくれることも</span>`, async ()=>{
     clearTimers();
-    let found = 0, target = 0, combo = 0, hintTimers = [];
+    let found = 0, combo = 0, hintTimers = [], locked = true;
     const goldAt = Math.random()<0.3 ? 1+rand(GOAL-1) : -1;
     screen(`${header(JOBS[0].sign)}${hudHtml("回収した年賀状", GOAL)}
-      <div class="msg" id="msg" aria-live="polite"></div>
-      <div class="flock" id="flock"><div class="head"><i></i></div><div class="wool" id="wool"></div><div class="legs"><i></i><i></i><i></i><i></i></div></div>`);
+      <div class="msg" id="msg" aria-live="polite"></div><div class="flock" id="flock"></div>`);
     wire();
     const clock = clockStart(90, ()=>result(0,false,`回収できたのは ${found} / ${GOAL} 枚`));
-    const sizes = [[4,4],[4,5],[5,5],[5,5],[5,6]];
-    let locked = true;
     function board(){
-      const [cols,rows] = sizes[found];
-      const wool = $("#wool");
-      wool.style.gridTemplateColumns = `repeat(${cols},minmax(44px,${save.round>1?58:64}px))`;
-      wool.innerHTML = "";
-      target = rand(cols*rows);
-      for(let n=0;n<cols*rows;n++){
-        const b = document.createElement("button");
-        b.className = "tile"; b.textContent = n===target ? "未" : "末";
-        b.onclick = () => tap(b,n);
-        wool.appendChild(b);
-      }
+      const level = found + (save.round-1);
+      const spots = place([16,22,28,33,38,42][Math.min(level,5)], level);
+      const originals = spots.filter(q=>!q.twin);
+      const onEdge = originals.filter(q=>q.edge);
+      const pickFrom = level>=1 && onEdge.length && Math.random()<0.5 ? onEdge : originals;
+      const target = spots.indexOf(pickFrom[rand(pickFrom.length)]);
+      $("#flock").innerHTML = sheepSvg(spots, target, level);
+      app.querySelectorAll(".ch").forEach(g=>g.addEventListener("click",()=>tap(g)));
     }
-    // ヒント：8秒で同じ段、14秒で答えが光る
     function hints(){
-      const cols = sizes[found][0];
+      const names = {top:"背中の上",front:"おなか側",side:"おしり側"};
       hintTimers = [
-        setTimeout(()=>{ const row=Math.floor(target/cols); $("#msg").textContent = `ヒント：上から${row+1}段目`; }, 8000/save.round+2000*(save.round>1)),
-        setTimeout(()=>{ app.querySelectorAll(".tile")[target].classList.add("hint"); $("#msg").textContent = "ここにいるよ！"; }, 14000)
+        setTimeout(()=>{ const g=$('.ch[data-t="1"]'); const f=g.closest("[clip-path]").getAttribute("clip-path").match(/c-(\w+)/)[1]; $("#msg").textContent = `ヒント：${names[f]}`; }, 10000),
+        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(g=>g.classList.add("hint")); $("#msg").textContent = "ここにいるよ！"; }, 18000),
       ];
       timers.push(...hintTimers);
     }
-    function tap(b,n){
+    function tap(g){
       if(locked) return;
-      if(n!==target){ combo = 0; b.classList.add("miss"); shake($("#flock")); clock.penalty(2); $("#msg").textContent = "それは「末」（−2秒）"; SE.bad(); return; }
+      if(g.dataset.t!=="1"){ combo = 0; g.classList.add("miss"); shake($("#flock")); clock.penalty(2); $("#msg").textContent = "それは「末」（−2秒）"; SE.bad(); buzz(80); return; }
       locked = true; clock.paused = true; hintTimers.forEach(clearTimeout); found++; combo++;
-      b.classList.add("found"); burst(b); pop(b, combo>1?`${combo}連続！`:"回収！"); SE.good();
+      app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("found"));
+      burst(g); pop(g, combo>1?`${combo}連続！`:"回収！"); SE.good(); buzz(30);
       $("#got").textContent = found;
       if(found>=GOAL) return later(()=>result(0,true,`${GOAL}枚すべて回収しました`), 900);
-      later(()=>{ $("#flock").classList.add("leave"); }, 500);
-      later(()=>{
-        board(); const f = $("#flock"); f.classList.remove("leave"); void f.offsetWidth; f.classList.add("enter");
-        banner(`${found+1}頭目のひつじ！`, 650); $("#msg").textContent = "";
-      }, 900);
-      later(()=>{
-        $("#flock").classList.remove("enter"); locked = false; clock.paused = false; hints();
-        if(found===goldAt) golden();
-      }, 1600);
+      later(()=>$("#flock").classList.add("leave"), 600);
+      later(()=>{ board(); const f=$("#flock"); f.classList.remove("leave"); void f.offsetWidth; f.classList.add("enter"); banner(`${found+1}頭目のひつじ！`, 650); $("#msg").textContent = ""; }, 1000);
+      later(()=>{ $("#flock").classList.remove("enter"); locked = false; clock.paused = false; hints(); if(found===goldAt) golden(); }, 1700);
     }
     function golden(){
       const g = document.createElement("button");
-      g.id = "gold"; g.setAttribute("aria-label","金のひつじ"); g.innerHTML = sheep("g"); g.style.top = 40+rand(35)+"%";
+      g.id = "gold"; g.setAttribute("aria-label","金のひつじ"); g.innerHTML = sheep("g"); g.style.top = 62+rand(20)+"%";
       g.onclick = () => { save.bonus++; store(); pop(g,"おみくじ券ゲット！"); burst(g); SE.clear(); g.remove(); };
       g.onanimationend = () => g.remove();
       document.body.appendChild(g);
     }
-    try{ await Promise.race([document.fonts.load('400 30px "Zen Kaku Gothic New"','未末'), new Promise(r=>setTimeout(r,1500))]); }catch(e){}
-    if(!$("#wool")) return;
+    try{ await Promise.race([document.fonts.load('700 30px "Zen Kaku Gothic New"','未末'), new Promise(r=>setTimeout(r,1500))]); }catch(e){}
+    if(!$("#flock")) return;
     countdown(()=>{ board(); locked = false; clock.paused = false; hints(); });
   });
 }
 
 /* ---- 2. 投函前チェック ---- */
-// [賀詞, 本文, 日付]
-const OK = [
-  ["謹賀新年","旧年中は大変お世話になりました","令和九年　元旦"],
-  ["恭賀新年","本年もご指導のほどお願い申し上げます","令和九年　元旦"],
-  ["謹んで新春のお慶びを申し上げます","昨年は格別のご厚情を賜りました","令和九年　元旦"],
-  ["あけましておめでとうございます","昨年はいろいろとお世話になりました","二〇二七年　元旦"],
-  ["謹んで年頭のご挨拶を申し上げます","皆様のご健康をお祈り申し上げます","令和九年　元旦"],
-  ["新年おめでとうございます","本年もよろしくお願い申し上げます","二〇二七年　元旦"],
+// g=大きなあいさつ b=本文 d=日付
+const BASE = [
+  {g:"謹賀新年", b:["旧年中はお世話になりました","本年もよろしくお願いします"], d:"令和九年　元旦"},
+  {g:"あけまして\nおめでとうございます", b:["昨年は大変お世話になりました","今年もよろしくお願いします"], d:"二〇二七年　元旦"},
+  {g:"謹賀新年", b:["皆様のご健康をお祈りします","未年もよろしくお願いします"], d:"令和九年　元旦"},
+  {g:"新年\nおめでとうございます", b:["昨年はありがとうございました","本年もよろしくお願いします"], d:"令和九年　元旦"},
 ];
+// base=もとにする年賀状、from→to の1か所だけをまちがえる
 const NG = [
-  {c:["新年あけましておめでとうございます","本年もよろしくお願い申し上げます","令和九年　元旦"], why:"「新年」と「あけまして」は意味が重なります"},
-  {c:["謹賀新年","本年もよろしくお願い申し上げます","令和九年　一月元旦"], why:"「元旦」は1月1日の朝なので「一月」は不要です"},
-  {c:["賀正","本年もよろしくお願い申し上げます","令和九年　元旦"], why:"二文字の賀詞は略した形で、目上の人には失礼とされます"},
-  {c:["迎春","本年もご指導をお願い申し上げます","令和九年　元旦"], why:"「迎春」は目上の人には使わないのがマナーです"},
-  {c:["寿","旧年中は大変お世話になりました","令和九年　元旦"], why:"一文字の賀詞は目上の人には失礼とされます"},
-  {c:["謹賀新年","去年は大変お世話になりました","令和九年　元旦"], why:"「去」は忌み言葉。「昨年」「旧年」を使います"},
-  {c:["恭賀新年","本年もよろしくお願いいたします。","令和九年　元旦"], why:"年賀状では区切りを避けるため句点を使いません"},
-  {c:["謹賀新年","申年もよろしくお願い申し上げます","令和九年　元旦"], why:"2027年は申年ではなく未年です"},
-  {c:["恭賀新年","本年もよろしくお願い申し上げます","令和八年　元旦"], why:"2027年は令和九年です"},
-  {c:["謹賀新年　あけましておめでとうございます","本年もよろしくお願いいたします","令和九年　元旦"], why:"賀詞を二つ重ねて書いています"},
-  {c:["謹賀新年","病に倒れぬようご自愛ください","令和九年　元旦"], why:"「病」「倒れる」は新年に避ける忌み言葉です"},
-  {c:["あけましておめでとうございます","今年もご苦労様です","二〇二七年　元旦"], why:"「ご苦労様」は目上の人には使いません"},
+  {base:0, key:"g", from:"謹", to:"勤", why:"「きんが」は、つつしむ意味の「謹」です"},
+  {base:2, key:"g", from:"年", to:"念", why:"「新念」ではなく「新年」です"},
+  {base:0, key:"b", from:"願", to:"顔", why:"「お顔い」になっています。正しくは「お願い」"},
+  {base:2, key:"b", from:"健", to:"建", why:"体のすこやかさは「健康」です"},
+  {base:1, key:"b", from:"昨", to:"作", why:"去年のことは「昨年」です"},
+  {base:0, key:"d", from:"旦", to:"且", why:"元旦の「旦」は、日の出をあらわす字です"},
+  {base:3, key:"b", from:"話", to:"和", why:null, fix:null},
+  {base:0, key:"d", from:"九", to:"八", why:"2027年は令和9年です"},
+  {base:1, key:"d", from:"七", to:"六", why:"今年は2027年です（2026年は去年）"},
+  {base:2, key:"b", from:"未", to:"午", why:"午（うま）年は去年。今年は未（ひつじ）年です"},
+  {base:1, key:"g", from:"あけまして", to:"新年あけまして", why:"「新年」と「あけまして」は同じ意味の重ね言葉です"},
+  {base:2, key:"d", from:"元旦", to:"一月元旦", why:"「元旦」は1月1日の朝。「一月」はいりません"},
 ];
-const letter = c => `<b>${c[0]}</b><span>${c[1]}</span><span class="date">${c[2]}</span>`;
+NG.splice(6,1,{base:0, key:"b", from:"世話", to:"世和", why:"「おせわ」は「お世話」と書きます"});
+function makeNG(n){
+  const c = JSON.parse(JSON.stringify(BASE[n.base]));
+  if(n.key==="b"){ const i = c.b.findIndex(t=>t.includes(n.from)); c.b[i] = c.b[i].replace(n.from,n.to); }
+  else c[n.key] = c[n.key].replace(n.from,n.to);
+  return c;
+}
+const vtext = t => t.replace(/\n/g,"<br>");
+const letter = c => `<span class="nenga">年賀状</span><b class="g">${vtext(c.g)}</b><span class="b">${c.b.join("<br>")}</span><span class="d">${c.d}</span><span class="art-s">${sheep()}</span>`;
 
 function ngGame(){
-  intro(1, `<b>上司あて</b>の年賀状で<br><b class="hl">マナー違反</b>をタップ<br><span class="note">6問中4問正解でクリア</span>`, ()=>{
+  intro(1, `投函された年賀状を最終チェック！<br>まちがいのある<b class="hl">1枚をストップ</b>しよう<br><span class="note">漢字・年・干支に注目。6問中4問で完了</span>`, ()=>{
     clearTimers();
-    const qs = shuffle(NG).slice(0,6), marks = [];
+    const qs = shuffle(NG).slice(0,6);
     let q = 0, score = 0, combo = 0;
     function ask(){
-      const cards = shuffle([{c:qs[q].c,bad:true}, ...shuffle(OK).slice(0,2).map(c=>({c}))]);
+      const n = qs[q];
+      const cards = shuffle([{c:makeNG(n),bad:true}, ...shuffle(BASE.filter((_,i)=>i!==n.base)).slice(0,2).map(c=>({c}))]);
       screen(`${header(JOBS[1].sign)}
-      <div class="pad" style="padding-bottom:20px"><h2 class="center q">第${q+1}問 / 6　NGはどれ？</h2>
-      ${cards.map((x,i)=>`<button class="postcard" style="animation-delay:${i*90}ms">${letter(x.c)}</button>`).join("")}
+      <div style="padding:0 12px 20px"><h2 class="center q">${q+1}/6　出したらまずいのは？</h2>
+      <div class="cards">${cards.map((x,i)=>`<button class="hagaki" data-bad="${x.bad?1:0}" style="animation-delay:${i*90}ms">${letter(x.c)}</button>`).join("")}</div>
       <div id="after" aria-live="polite"></div></div>`);
       wire();
       let answered = false;
-      app.querySelectorAll(".postcard").forEach((el,i)=>el.onclick=()=>{
+      app.querySelectorAll(".hagaki").forEach(el=>el.onclick=()=>{
         if(answered) return; answered = true;
-        const ok = !!cards[i].bad; marks[q] = ok; if(ok){ score++; combo++; } else combo = 0;
-        const bad = app.querySelectorAll(".postcard")[cards.findIndex(x=>x.bad)];
-        el.classList.add("picked"); bad.classList.add("bad");
-        bad.insertAdjacentHTML("beforeend", `<i class="slam">差し戻し</i>`);
-        if(ok){ burst(el); pop(el, combo>1?`${combo}連続正解！`:"正解！"); SE.good(); } else { shake(el); SE.bad(); }
-        $("#after").innerHTML = `<div class="why"><b>${ok?"正解！":"不正解"}</b><br>${qs[q].why}</div><button class="btn" id="next">${q<5?"次の年賀状へ":"結果を見る"}</button>`;
+        const ok = el.dataset.bad==="1"; if(ok){ score++; combo++; } else combo = 0;
+        const bad = $('.hagaki[data-bad="1"]');
+        // まちがっている文字に赤い丸をつける
+        const part = bad.querySelector("."+n.key);
+        const shown = vtext(n.to);
+        part.innerHTML = part.innerHTML.replace(shown, `<mark>${shown}</mark>`);
+        bad.classList.add("bad"); bad.insertAdjacentHTML("beforeend", `<i class="slam">ストップ</i>`);
+        if(ok){ burst(el); pop(el, combo>1?`${combo}連続正解！`:"正解！"); SE.good(); buzz(30); } else { shake(el); SE.bad(); buzz(80); }
+        const wrongLine = n.key==="b" ? makeNG(n).b.find(t=>t.includes(n.to)) : makeNG(n)[n.key].replace(/\n/g,"");
+        const rightLine = wrongLine.replace(n.to, n.from);
+        $("#after").innerHTML = `<div class="sheet"><div class="why"><b>${ok?"正解！":"ざんねん！赤丸のはがきがまちがい"}</b><div class="fix"><span>× ${wrongLine.replace(n.to,`<mark>${n.to}</mark>`)}</span><strong>○ ${rightLine}</strong></div>${n.why}</div><button class="btn" id="next">${q<5?"次へ":"結果を見る"}</button></div>`;
         on("#next",()=>{ q++; q<6 ? ask() : result(1, score>=4, `正解：${score} / 6問`); });
-        $("#next").scrollIntoView({block:"nearest"});
       });
     }
     ask();
@@ -421,39 +524,39 @@ function ngGame(){
 
 /* ---- 3. お年玉くじ窓口 ---- */
 function lotteryGame(){
-  intro(2, `<b class="hl">下のけたが当たり番号</b>の<br>はがきをタップ！<br><span class="note">70秒で10枚</span>`, ()=>{
+  intro(2, `<b class="hl">下のけたが当たり番号</b>の<br>はがきをタップ！<br><span class="note">60秒で15枚。どんどん速くなる！</span>`, ()=>{
     clearTimers();
     const d = n => String(rand(10**n)).padStart(n,"0");
     const two = shuffle([...Array(100).keys()]).slice(0,2).map(n=>String(n).padStart(2,"0"));
     const four = d(4);
     let got = 0, combo = 0, made = 0, lane = 0, wait = 0, running = false;
     const isWin = num => two.some(t=>num.endsWith(t)) || (got>=5 && num.endsWith(four));
-    screen(`${header(JOBS[2].sign)}${hudHtml("当たりはがき", 10)}
+    screen(`${header(JOBS[2].sign)}${hudHtml("当たりはがき", 15)}
       <div class="board"><span>下2けた <b class="num" data-w>${two[0]}</b></span><span><b class="num" data-w>${two[1]}</b></span><span id="four" hidden>下4けた <b class="num" data-w>${four}</b></span></div>
       <div class="msg" id="msg" aria-live="polite"></div><div id="belt"></div>`);
     wire();
-    const clock = clockStart(70, ()=>result(2,false,`見つけた当たり：${got} / 10枚`));
+    const clock = clockStart(60, ()=>result(2,false,`見つけた当たり：${got} / 15枚`));
     const posts = [];
     function spawn(){
       let num;
-      if(++made % 3 === 0 || Math.random()<0.1){
+      if(++made % 3 === 0){
         const tail = (got>=5 && Math.random()<0.35) ? four : two[rand(2)];
         num = d(6-tail.length) + tail;
       } else { do { num = d(6); } while(isWin(num)); }
       const el = document.createElement("button");
-      el.className = "lot"; el.innerHTML = `<small>年賀はがき</small><strong class="num">${num}</strong>`;
-      lane = (lane+1+rand(2))%3; el.style.left = (2+lane*32.5)+"%"; el.style.top = "-70px";
-      const p = {el, y:-70, used:false};
+      el.className = "lot"; el.innerHTML = `<span class="zip">${"<i></i>".repeat(7)}</span><span class="stamp-n">年賀</span><span class="to">${["佐藤","鈴木","高橋","田中","伊藤","渡辺","山本","中村"][rand(8)]} 様</span><span class="kuji"><small>お年玉</small><strong class="num">${num}</strong></span>`;
+      lane = (lane+1+rand(2))%3; el.style.left = (1.5+lane*33)+"%"; el.style.top = "-100px";
+      const p = {el, y:-100, used:false};
       const hit = () => {
         if(p.used) return; p.used = true;
         if(isWin(num)){
-          got++; combo++; burst(el); pop(el, combo>2?`${combo}連続！`:"当たり！"); SE.good();
+          got++; combo++; buzz(30); burst(el); pop(el, combo>2?`${combo}連続！`:"当たり！"); SE.good();
           el.classList.add("hit"); el.style.top = $("#belt").clientHeight+"px";
           $("#got").textContent = got; $("#msg").textContent = "";
           if(got===5){ $("#four").hidden = false; banner("下4けたの賞が追加！", 800); }
-          if(got>=10){ running = false; clock.paused = true; later(()=>result(2,true,"当たりを10枚仕分けました"),500); }
+          if(got>=15){ running = false; clock.paused = true; later(()=>result(2,true,"当たりを15枚仕分けました"),500); }
           later(()=>el.remove(),350);
-        } else { combo = 0; el.classList.add("miss"); shake($("#belt")); clock.penalty(3); $("#msg").textContent = "はずれです（−3秒）"; SE.bad(); }
+        } else { combo = 0; buzz(80); el.classList.add("miss"); shake($("#belt")); clock.penalty(3); $("#msg").textContent = "はずれです（−3秒）"; SE.bad(); }
       };
       el.addEventListener("pointerdown", hit);
       el.addEventListener("click", hit);
@@ -461,10 +564,10 @@ function lotteryGame(){
     }
     every(()=>{
       const belt = $("#belt"); if(!belt || !running) return;
-      const speed = 1.3 + got*0.11 + (save.round-1)*0.3;
+      const speed = 3.4 + got*0.17 + (save.round-1)*0.5;
       posts.forEach(p=>{ if(p.used && p.el.classList.contains("hit")) return; p.y += speed; p.el.style.top = p.y+"px"; if(p.y>belt.clientHeight) p.el.remove(); });
       wait -= speed;
-      if(wait<=0){ spawn(); wait = 82; }
+      if(wait<=0){ spawn(); wait = 56; }
     }, 30);
     countdown(()=>{ running = true; clock.paused = false; });
   });
@@ -482,16 +585,37 @@ function omikuji(){
   clearTimers();
   screen(`${header("局長ひつじのおみくじ","←")}
   <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさま！</h2>
-  <div id="box">開運おみくじ</div><button class="btn" id="draw">おみくじを振る</button></div>`);
+  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">スマホを振って引こう</p><button class="btn" id="draw">振る準備をする</button><button class="link" id="tapdraw">振れないときはここをタップ</button></div>`);
   wire();
-  on("#draw",()=>{
-    $("#draw").disabled = true; $("#back").disabled = true; $("#box").classList.add("roll");
-    for(let i=0;i<8;i++) later(SE.tick, i*180);
+  let started = false, power = 0, last = null;
+  const onMotion = e => {
+    const a = e.accelerationIncludingGravity; if(!a || a.x==null || started) return;
+    if(last){
+      const d = Math.abs(a.x-last.x)+Math.abs(a.y-last.y)+Math.abs(a.z-last.z);
+      if(d>14){ power++; const box=$("#box"); if(box){ box.classList.add("roll"); clearTimeout(box.t); box.t=setTimeout(()=>box.classList.remove("roll"),300); } SE.tick(); buzz(40); }
+      if(power>=9) draw();
+    }
+    last = {x:a.x,y:a.y,z:a.z};
+  };
+  motionOff = () => removeEventListener("devicemotion", onMotion);
+  on("#draw", async ()=>{
+    let ok = "DeviceMotionEvent" in window;
+    try{ if(ok && DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ ok = false; }
+    if(!$("#guide")) return;
+    if(!ok){ $("#guide").textContent = "振る操作が使えないので、下をタップしてね"; return; }
+    addEventListener("devicemotion", onMotion);
+    $("#guide").textContent = "さあ、シャカシャカ振って！"; $("#draw").hidden = true;
+  });
+  on("#tapdraw", ()=>draw());
+  function draw(){
+    if(started) return; started = true; motionOff();
+    $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#back").disabled = true; $("#box").classList.add("roll");
+    for(let i=0;i<8;i++) later(()=>{ SE.tick(); buzz(30); }, i*180);
     later(()=>{
       // 出勤スタンプを先に使い、なければ金のひつじの券を使う
       if(save.done.every(Boolean)){ save.done = [false,false,false]; save.round++; }
       else save.bonus = Math.max(0, save.bonus-1);
-      store(); SE.clear();
+      store(); SE.clear(); buzz([60,50,60,50,200]);
       const [luck,text,item] = LUCK[rand(LUCK.length)];
       screen(`${header("局長ひつじのおみくじ","←")}
       <div class="pad center" style="padding-top:12px;padding-bottom:28px">
@@ -502,10 +626,10 @@ function omikuji(){
       </div>`);
       wire(); on("#home",home); burst($(".fortune"));
     }, 1600);
-  });
+  }
 }
 
-home();
+save.seen ? home() : prologue();
 </script>
 </body>
 </html>
