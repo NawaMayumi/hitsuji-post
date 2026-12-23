@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>テスト用｜ひつじ郵便局</title></head>
+<body>読み込み中…
+<script>
+// 完成したら、このファイル（test.html）を消す。本体の index.html を読み込んで、テストメニューを足すだけ。
+(async () => {
+  const menu = `
+function testMenu(){
+  clearTimers();
+  screen('<div class="pad center" style="margin:auto 0"><h2>テストメニュー</h2><button class="btn" data-t="omi">おみくじを試す</button><button class="btn sub" data-t="0">もこもこ集荷</button><button class="btn sub" data-t="1">投函前チェック</button><button class="btn sub" data-t="2">お年玉くじ窓口</button><button class="btn sub" data-t="pro">最初のあいさつ</button><button class="btn sub" data-t="home">郵便局（ホーム）</button></div>');
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+    const t = b.dataset.t;
+    if(t === "omi"){ save.done = [true,true,true]; omikuji(); }
+    else if(t === "pro") prologue(0);
+    else if(t === "home") home();
+    else JOBS[t].start();
+  });
+}
+const tb = document.createElement("button");
+tb.textContent = "テストメニュー";
+tb.style.cssText = "position:fixed;right:6px;bottom:6px;z-index:90;font-size:11px;min-height:30px;padding:0 10px;border:1px solid #999;border-radius:99px;background:#fffd;color:#333";
+tb.onclick = testMenu;
+document.body.appendChild(tb);
+testMenu();`;
+  let html = await (await fetch("index.html?t=" + Date.now())).text();
+  html = html.replace("hitsuji-post-v1", "hitsuji-post-test")   // 本番のスタンプとは別に保存
+             .replace(/\nprologue\(\);[^\n]*\n<\/script>/, () => menu + "\n<\/script>");
+  document.open(); document.write(html); document.close();
+})();
+</script>
+</body></html>

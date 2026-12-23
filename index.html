@@ -227,6 +227,33 @@ h1,h2{color:var(--red);letter-spacing:-.02em;outline:0}
 #after{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;z-index:20}
 #after:empty{display:none}
 .sheet{margin:0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+/* ---- おみくじの演出 ---- */
+#box{position:relative}
+#box span{position:relative;z-index:1}
+#box.roll{animation:roll .2s linear infinite}
+#box.roll.fast{animation-duration:.09s;box-shadow:0 0 0 8px #FFD75A88,12px 12px 0 var(--ox)}
+#box.out{animation:jump .4s ease-out;box-shadow:0 0 40px 14px #FFD75Acc}
+@keyframes jump{40%{transform:translateY(-18px) scale(1.12)}}
+#stick{position:absolute;left:50%;top:0;width:18px;height:0;margin-left:-9px;background:#F3E3BC;border:2px solid var(--gold);border-bottom:0;border-radius:4px 4px 0 0;opacity:0}
+#box.out #stick{height:34px;top:-38px;opacity:1;transition:all .35s cubic-bezier(.2,2,.4,1)}
+.flash{position:fixed;inset:0;z-index:80;background:#fff;pointer-events:none;animation:flash .7s ease-out forwards}
+@keyframes flash{25%{opacity:1}from,to{opacity:0}}
+body.lucky{background:var(--red)}
+body.lucky:before{content:"";position:fixed;left:50%;top:28%;width:240vmax;height:240vmax;margin:-120vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,#0000 8deg 20deg);animation:spin 30s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+html:has(body.lucky){background:var(--red)}
+#app.lucky{color:#fff;z-index:1}
+#app.lucky h2,#app.lucky .note{color:#fff}
+#app.lucky .sign{background:var(--ox)}
+#app.lucky .result{color:var(--text);background:#fff;border:5px double var(--gold);animation:appear .6s cubic-bezier(.2,1.6,.4,1) backwards}
+#app.lucky .result .fortune{color:var(--red);animation:stampin .5s .45s cubic-bezier(.3,1.7,.5,1) backwards}
+#app.lucky .result .note{color:var(--muted)}
+#app.lucky .btn.sub{color:var(--red);border-color:#fff;box-shadow:0 6px 0 var(--ox)}
+@keyframes appear{from{transform:scale(.2) rotate(-12deg);opacity:0}}
+@keyframes stampin{from{transform:scale(4) rotate(-20deg);opacity:0}}
+.conf{position:fixed;top:-24px;z-index:70;pointer-events:none;animation:fall linear both}
+@keyframes fall{to{transform:translate(var(--dx),105vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.conf,.flash{display:none}}
 </style>
 </head>
 <body>
@@ -245,7 +272,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 
 let timers = [], motionOff = () => {};
 const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
-function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold").forEach(e=>e.remove()); }
+function clearTimers(){ motionOff(); timers.forEach(t => {clearTimeout(t); clearInterval(t);}); timers = []; document.querySelectorAll(".banner,.pop,.cube,#gold,.conf,.flash").forEach(e=>e.remove()); }
 const later = (f,ms) => timers.push(setTimeout(f,ms));
 const every = (f,ms) => timers.push(setInterval(f,ms));
 const rand = n => Math.floor(Math.random()*n);
@@ -260,7 +287,7 @@ function fit(){
 }
 addEventListener("resize", fit);
 addEventListener("load", fit);
-function screen(html, cls=""){ app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+function screen(html, cls=""){ document.body.classList.toggle("lucky", cls==="lucky"); app.className = cls; app.innerHTML = html; requestAnimationFrame(fit); setTimeout(fit, 350); window.scrollTo(0,0); const h = app.querySelector("h1,h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
 
 /* ---- 音（初期はオフ） ---- */
 let sound = false, ac;
@@ -678,6 +705,18 @@ function lotteryGame(){
 }
 
 /* ---- おみくじ ---- */
+function celebrate(){
+  SE.clear(); later(()=>beep([784,988,1175,1568],"triangle"), 450); buzz([80,40,80,40,300]);
+  const colors = ["#FFD75A","#FFF","#F5B8C0","#B88A31"];
+  for(let i=0;i<70;i++){
+    const c = document.createElement("i"); c.className = "conf";
+    c.style.cssText = `left:${Math.random()*100}vw;background:${colors[i%4]};width:${6+rand(8)}px;height:${8+rand(10)}px;animation-duration:${2.2+Math.random()*2.4}s;animation-delay:${Math.random()*1.6}s`;
+    c.style.setProperty("--dx", (Math.random()*120-60)+"px");
+    c.onanimationend = () => c.remove();
+    document.body.appendChild(c);
+  }
+  [300,800,1300].forEach(t=>later(()=>{ const f=$(".fortune"); if(f) burst(f); }, t));
+}
 const LUCK = [
   ["大吉","思いきって始めたことが、ぐんぐん育つ年","金色の小物"],
   ["中吉","人のご縁に恵まれます。連絡してみると吉","あたたかいお茶"],
@@ -691,7 +730,7 @@ function omikuji(){
   const canShake = !!window.DeviceMotionEvent && matchMedia("(pointer: coarse)").matches;
   screen(`${header("名和局長のおみくじ","←")}
   <div class="pad center" style="margin:auto 0;padding-bottom:28px"><h2>お疲れさまでした！</h2>
-  <div id="box"><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振ってください":"ボタンを押してください"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
+  <div id="box"><i id="stick"></i><span>おみくじ</span></div><p class="shake-msg" id="guide">${canShake?"スマホを振ってください":"ボタンを押してください"}</p><button class="btn" id="draw">${canShake?"振る準備をする":"おみくじを引く"}</button><button class="link" id="tapdraw" ${canShake?"":"hidden"}>振らずにタップで引く</button></div>`);
   wire();
   let started = false, sensed = false, power = 0, last = null;
   const onMotion = e => {
@@ -711,7 +750,7 @@ function omikuji(){
     let ok = true;
     try{ if(DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ ok = false; }
     if(!$("#guide")) return;
-    if(!ok) return useButton("振る操作が使えないので、ボタンで引いてください");
+    if(!ok) return useButton("ボタンを押して引いてください");
     addEventListener("devicemotion", onMotion);
     $("#guide").textContent = "シャカシャカ振ってください！"; $("#draw").hidden = true;
     // センサーの値が届かない端末は、ボタンに切り替える
@@ -720,8 +759,12 @@ function omikuji(){
   on("#tapdraw", ()=>draw());
   function draw(){
     if(started) return; started = true; motionOff();
-    $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#back").disabled = true; $("#box").classList.add("roll");
-    for(let i=0;i<8;i++) later(()=>{ SE.tick(); buzz(30); }, i*180);
+    $("#draw").disabled = true; $("#tapdraw").disabled = true; $("#back").disabled = true;
+    const box = $("#box"); clearTimeout(box.t); box.classList.add("roll"); $("#guide").textContent = "なにが出るかな…";
+    for(let i=0;i<10;i++) later(()=>{ beep([300+i*60]); buzz(25); }, i*140);
+    later(()=>{ box.classList.add("fast"); }, 800);
+    later(()=>{ box.classList.remove("roll","fast"); box.classList.add("out"); $("#guide").textContent = "出た！"; beep([880,1175]); buzz(80); burst(box); }, 1500);
+    later(()=>{ const f = document.createElement("div"); f.className = "flash"; document.body.appendChild(f); setTimeout(()=>f.remove(), 700); }, 2200);
     later(()=>{
       // 出勤スタンプを先に使い、なければ金のひつじの券を使う
       if(save.done.every(Boolean)){ save.done = [false,false,false]; save.round++; }
@@ -730,13 +773,13 @@ function omikuji(){
       const [luck,text,item] = LUCK[rand(LUCK.length)];
       screen(`${header("名和局長のおみくじ","←")}
       <div class="pad center" style="padding-top:12px;padding-bottom:28px">
-        <div class="story"><div style="font-size:13px">あなたの2027年の運勢</div><h2 class="fortune">${luck}</h2><p>${text}</p><p class="note">開運アイテム：${item}</p></div>
+        <div class="story result"><div style="font-size:13px">あなたの2027年の運勢</div><h2 class="fortune">${luck}</h2><p>${text}</p><p class="note">開運アイテム：${item}</p></div>
         <div class="scene" style="height:110px;margin-top:12px">${sheep()}</div>
         <h2 style="font-size:24px">あけまして<br>おめでとうございます</h2><p style="white-space:pre-line;margin-top:8px;line-height:1.9">${MESSAGE}</p><p style="margin-top:8px">2027年 元旦　${SENDER}</p>
         <button class="btn sub" id="home">郵便局にもどる</button>
-      </div>`);
-      wire(); on("#home",home); burst($(".fortune"));
-    }, 1600);
+      </div>`, "lucky");
+      wire(); on("#home",home); celebrate();
+    }, 2400);
   }
 }
 
