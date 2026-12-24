@@ -6,15 +6,23 @@
 <meta name="robots" content="noindex">
 <title>専用URLをつくる｜ひつじ郵便局</title>
 <style>
-  body{font-family:sans-serif;max-width:480px;margin:0 auto;padding:16px;color:#382F33;line-height:1.6}
+  body{font-family:sans-serif;max-width:1100px;margin:0 auto;padding:16px;color:#382F33;line-height:1.6}
   h1{font-size:20px;color:#D90916}
   label{display:block;font-weight:700;margin-top:14px}
   input,select,textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:8px}
   .row{display:flex;gap:8px}.row select{width:110px;flex:none}
   button,.open{font:inherit;font-weight:700;border:2px solid #D90916;background:#D90916;color:#fff;border-radius:8px;padding:10px 14px;text-decoration:none;display:inline-block}
   .sub{background:#fff;color:#D90916}
-  li{border-top:1px solid #E7E5E6;padding:10px 0;list-style:none}
-  ul{padding:0}
+  form{max-width:480px}
+  h2{font-size:18px;margin-top:28px}
+  .wrap{overflow-x:auto;border:1px solid #ccc}
+  table{border-collapse:collapse;width:100%;min-width:900px;font-size:14px}
+  th,td{border:1px solid #ddd;padding:0;vertical-align:top}
+  th{background:#f4f2f3;padding:6px;text-align:left;white-space:nowrap}
+  td input,td select,td textarea{border:0;border-radius:0;font-size:14px;padding:8px;background:transparent}
+  td textarea{resize:vertical;min-height:58px;display:block}
+  td button,td .open{font-size:13px;padding:5px 8px;margin:4px 2px;white-space:nowrap}
+  td input[type=checkbox]{width:20px;height:20px;margin:10px}
   small{color:#756D70}
 </style>
 </head>
@@ -28,9 +36,16 @@
   <textarea id="m" rows="4" maxlength="100"></textarea>
   <p><button>URLをつくる</button></p>
 </form>
-<ul id="list"></ul>
+<h2>一覧（<span id="count">0</span>件）</h2>
+<p><small>表の中は直接書き換えられます（自動で保存）。内容を変えるとURLも変わり、<b>送ったあとのURLは前の内容のまま</b>です。直したら送り直してください。</small></p>
+<p><button type="button" class="sub" id="save">Excel用に保存（CSV）</button> <button type="button" class="sub" id="load">CSVを読み込む</button><input type="file" id="file" accept=".csv,text/csv" hidden></p>
+<div class="wrap"><table>
+  <thead><tr><th style="width:150px">お名前</th><th style="width:80px">敬称</th><th>メッセージ</th><th style="width:220px">URL</th><th style="width:44px">送信済</th><th style="width:70px">操作</th></tr></thead>
+  <tbody id="list"></tbody>
+</table></div>
 <script>
 const KEY = "hitsuji-post-made";
+const HONORIFICS = ["様","さん","ちゃん","くん","先生",""];
 let made = [];
 try{ made = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){}
 const base = location.href.split("#")[0].split("?")[0].replace(/make\.html$/, "");
@@ -41,24 +56,75 @@ const url = p => {
 };
 const store = () => { try{ localStorage.setItem(KEY, JSON.stringify(made)); }catch(e){} };
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
+const link = p => url({n:p.n, h:p.h, m:p.m});
 function render(){
   const list = document.getElementById("list");
   list.textContent = "";
+  document.getElementById("count").textContent = made.length;
   made.forEach((p,i)=>{
-    const u = url(p), li = el("li", {});
-    const copy = el("button", {type:"button", textContent:"URLをコピー"});
-    const field = el("input", {readOnly:true, value:u});
-    copy.onclick = async () => {
-      try{ await navigator.clipboard.writeText(u); copy.textContent = "コピーしました"; }
-      catch(e){ field.select(); copy.textContent = "上のURLを選択してコピーしてください"; }
-    };
-    const open = el("a", {className:"open sub", href:u, target:"_blank", textContent:"確認する"});
+    const tr = el("tr", {});
+    const td = (...c) => { const t = el("td", {}); t.append(...c); tr.append(t); };
+    const name = el("input", {value:p.n, maxLength:20, ariaLabel:"お名前"});
+    const hon = el("select", {ariaLabel:"敬称"});
+    [...new Set([...HONORIFICS, p.h])].forEach(h=>hon.append(el("option", {value:h, textContent:h||"なし"})));
+    hon.value = p.h;
+    const msg = el("textarea", {value:p.m, maxLength:100, ariaLabel:"メッセージ", placeholder:"（共通の挨拶）"});
+    const field = el("input", {readOnly:true, value:link(p), ariaLabel:"URL"});
+    const copy = el("button", {type:"button", textContent:"コピー"});
+    const open = el("a", {className:"open sub", href:link(p), target:"_blank", textContent:"確認"});
+    const sent = el("input", {type:"checkbox", checked:!!p.sent, ariaLabel:"送信済"});
     const del = el("button", {type:"button", className:"sub", textContent:"削除"});
-    del.onclick = () => { if(confirm(p.n + " のURLを一覧から削除しますか？（送ったURLは使えるままです）")){ made.splice(i,1); store(); render(); } };
-    li.append(el("b", {textContent:p.n + p.h}), el("div", {textContent:p.m || "（共通の挨拶）"}), field, copy, " ", open, " ", del);
-    list.append(li);
+    const update = () => {
+      p.n = name.value; p.h = hon.value; p.m = msg.value;
+      field.value = open.href = link(p);
+      p.sent = sent.checked = false;   // 内容が変わったら送り直し
+      copy.textContent = "コピー"; store();
+    };
+    name.oninput = msg.oninput = hon.onchange = update;
+    sent.onchange = () => { p.sent = sent.checked; store(); };
+    copy.onclick = async () => {
+      try{ await navigator.clipboard.writeText(field.value); copy.textContent = "済み✓"; }
+      catch(e){ field.select(); copy.textContent = "選択しました"; }
+    };
+    del.onclick = () => { if(confirm(p.n + " の行を削除しますか？（送ったURLは使えるままです）")){ made.splice(i,1); store(); render(); } };
+    td(name); td(hon); td(msg); td(field, copy, open); td(sent); td(del);
+    list.append(tr);
   });
 }
+// CSV（Excelで開ける形）
+const toCSV = () => "\uFEFF" + [["お名前","敬称","メッセージ","送信済","URL"], ...made.map(p=>[p.n,p.h,p.m,p.sent?"済":"",link(p)])]
+  .map(row=>row.map(v=>'"' + String(v).replace(/"/g,'""') + '"').join(",")).join("\r\n");
+function parseCSV(text){
+  const rows = []; let row = [], cell = "", quoted = false;
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  for(let i=0;i<text.length;i++){
+    const c = text[i];
+    if(quoted){ if(c!=='"') cell += c; else if(text[i+1]==='"'){ cell += '"'; i++; } else quoted = false; }
+    else if(c==='"') quoted = true;
+    else if(c===",") { row.push(cell); cell = ""; }
+    else if(c==="\n"){ row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if(cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+const fromCSV = text => parseCSV(text).filter((r,i)=>r[0] && r[0].trim() && !(i===0 && r[0]==="お名前"))
+  .map(r=>({n:r[0].trim().slice(0,20), h:(r[1] ?? "様").trim(), m:(r[2]||"").trim().slice(0,100), sent:(r[3]||"").trim()!==""}));
+document.getElementById("save").onclick = () => {
+  const a = el("a", {href:URL.createObjectURL(new Blob([toCSV()], {type:"text/csv"})), download:"hitsuji-urls.csv"});
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById("load").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  const bytes = await f.arrayBuffer();
+  let text;
+  try{ text = new TextDecoder("utf-8", {fatal:true}).decode(bytes); }
+  catch(x){ text = new TextDecoder("shift_jis").decode(bytes); }   // Excelで保存し直した場合
+  const rows = fromCSV(text); e.target.value = "";
+  if(!rows.length) return alert("読み込める行がありませんでした。");
+  if(!made.length || confirm("今の一覧（" + made.length + "件）を、CSVの" + rows.length + "件に置き換えますか？")){ made = rows; store(); render(); }
+};
 document.getElementById("f").onsubmit = e => {
   e.preventDefault();
   const v = id => document.getElementById(id).value.trim();
