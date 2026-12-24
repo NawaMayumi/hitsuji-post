@@ -269,6 +269,18 @@ html:has(body.lucky){background:var(--red)}
 // ▼ 差出人とメッセージ
 const SENDER = "名和 真結美";
 const MESSAGE = "昨年はお世話になりました\n今年もどうぞよろしくお願いします";
+// 専用URL（#p=…、make.html で作る）から宛名とメッセージを読む。無ければ共通版
+const PERSON = (()=>{
+  try{
+    const m = location.hash.match(/^#p=([\w-]+)/); if(!m) return null;
+    const bytes = Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }catch(e){ return null; }
+})();
+const esc = t => String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TO = PERSON && PERSON.n ? esc(PERSON.n) + esc(PERSON.h||"") : "";
+const GREETING = PERSON && PERSON.m ? esc(PERSON.m) : MESSAGE;
+addEventListener("hashchange", ()=>location.reload());
 // ▲
 
 const app = document.getElementById("app");
@@ -364,11 +376,11 @@ function wire(){ on("#back",home); on("#snd",()=>{ sound=!sound; $("#snd").textC
 function prologue(page=0){
   clearTimers();
   const pages = [
-    `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t" style="white-space:pre-line">${MESSAGE}</p><p><b>2027年 元旦　${SENDER}</b></p>`,
+    `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t" style="white-space:pre-line">${GREETING}</p><p><b>2027年 元旦　${SENDER}</b></p>`,
     `<div style="width:min(150px,20dvh);margin:0 auto">${sheep()}</div><p class="story-t">さて、今年はわたくし、<br><b class="hl">ひつじ郵便局の局長</b>を<br>務めることになりました。<br>ところが年賀状が山積みで大ピンチです。<br>今日だけ<b class="hl">局員</b>として<br>お手伝いいただけませんか？<br><br>3つのお仕事を終えた方には<br>お礼に<b class="hl">開運おみくじ</b>を差し上げます</p>`,
   ];
   screen(`<div class="sign"><b>〒 ひつじ郵便局</b><button id="skip">とばす</button></div><div class="awning"></div>
-    <div class="pad center" style="margin:auto 0;padding-bottom:16px"><h1 style="font-size:min(24px,4.4dvh);margin-bottom:8px">${page===0?"あけまして<br>おめでとうございます":"お願いがあります"}</h1>${pages[page]}
+    <div class="pad center" style="margin:auto 0;padding-bottom:16px"><h1 style="font-size:min(24px,4.4dvh);margin-bottom:8px">${page===0 && TO?`<span style="display:block;font-size:.75em">${TO}へ</span>`:""}${page===0?"あけまして<br>おめでとうございます":"お願いがあります"}</h1>${pages[page]}
     <button class="btn" id="nx">${page===0?"つぎへ ▶":"お手伝いする"}</button></div>`);
   const done = () => { save.seen = true; store(); home(); };
   on("#skip", done); on("#nx", ()=> page===0 ? prologue(1) : done());
@@ -384,7 +396,7 @@ function home(){
   </section>
   <div class="pad">
     <p class="center lead">3つのお仕事で、おみくじが引けます</p>
-    <div class="jobs">${JOBS.map((j,i)=>`<button class="job" data-i="${i}">${j.icon()}<b>${j.name}</b><span class="stamp ${save.done[i]?"on":""}">${save.done[i]?"済":"▶"}</span></button>`).join("")}</div>
+    <div class="jobs">${JOBS.map((j,i)=>`<button class="job" data-i="${i}">${j.icon()}<b>${j.name}${save.best && save.best[i]?`<small style="display:block;font-weight:400">ベスト ${save.best[i].toFixed(1)}秒</small>`:""}</b><span class="stamp ${save.done[i]?"on":""}">${save.done[i]?"済":"▶"}</span></button>`).join("")}</div>
     <button class="btn" id="omi" ${ready?"":"disabled"}>${ready?"開運おみくじを引く":`おみくじまで あと${3-count}つ`}</button>
     <p class="center from">2027年 元旦　${SENDER}より　<button class="link" id="story">あらすじ</button></p>
   </div>`, "home");
@@ -404,7 +416,13 @@ function intro(i, html, go){
   wire(); on("#go",go);
 }
 
-function result(i, ok, detail){
+function record(i, t){
+  const best = save.best || (save.best = []), old = best[i];
+  if(!old || t < old){ best[i] = t; store(); }
+  const sec = v => v.toFixed(1)+"秒";
+  return `<p style="font-size:22px;font-weight:700">タイム ${sec(t)}</p><p class="note">${!old?"最初の記録です。次は更新をめざしてください":t<old?`<b class="hl">自己ベスト更新！</b>（これまで ${sec(old)}）`:`自己ベスト ${sec(old)}`}</p>`;
+}
+function result(i, ok, detail, time){
   clearTimers();
   if(ok){ save.done[i] = true; store(); SE.clear(); } else SE.bad();
   const all = save.done.every(Boolean);
@@ -412,6 +430,7 @@ function result(i, ok, detail){
   <div class="pad center" style="margin:auto 0;padding-bottom:28px">
     <div class="scene">${sheep()}</div>
     <h2 style="font-size:30px">${ok?"お仕事完了！":"あと少し！"}</h2><p>${detail}</p>
+    ${ok && time ? record(i, time) : ""}
     ${ok && all?`<button class="btn" id="omi">開運おみくじを引く</button>`:""}
     ${ok?"":`<button class="btn" id="retry">もう一度</button>`}
     <button class="btn sub" id="home">郵便局にもどる</button>
@@ -429,6 +448,7 @@ function clockStart(sec, onEnd){
   const draw = () => { if(!$("#time")) return; $("#time").textContent = Math.ceil(left/10); app.querySelectorAll(".timer i").forEach((e,n)=>e.classList.toggle("off", n >= Math.ceil(left/total*20))); };
   every(()=>{ if(st.paused) return; left--; draw(); if(left<=0) onEnd(); }, 100);
   draw();
+  st.used = () => (total-left)/10;
   st.penalty = s => { left = Math.max(1, left-s*10); draw(); };
   return st;
 }
@@ -575,7 +595,7 @@ function findGame(){
       app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("found"));
       burst(g); pop(g, combo>1?`${combo}連続！`:"回収！"); SE.good(); buzz(30);
       $("#got").textContent = found;
-      if(found>=GOAL) return later(()=>result(0,true,`${GOAL}枚すべて回収しました`), 900);
+      if(found>=GOAL) { const t = clock.used(); clock.paused = true; return later(()=>result(0,true,`${GOAL}枚すべて回収しました`, t), 900); }
       later(()=>$("#flock").classList.add("leave"), 600);
       later(()=>{ board(); const f=$("#flock"); f.classList.remove("leave"); void f.offsetWidth; f.classList.add("enter"); banner(`${found+1}頭目のひつじ！`, 650); $("#msg").textContent = ""; }, 1000);
       later(()=>{ $("#flock").classList.remove("enter"); locked = false; clock.paused = false; hints(); if(found===goldAt) golden(); }, 1700);
@@ -630,7 +650,7 @@ function ngGame(){
   intro(1, `投函された年賀状の最終確認です<br>まちがいのある<b class="hl">1枚を止めてください</b><br><span class="note">漢字・年・干支に注目。6問中4問で完了</span>`, ()=>{
     clearTimers();
     const qs = shuffle(NG).slice(0,6);
-    let q = 0, score = 0, combo = 0;
+    let q = 0, score = 0, combo = 0, spent = 0;   // spent＝考えていた時間（ミス1回につき5秒追加）
     function ask(){
       const n = qs[q];
       const cards = shuffle([{c:makeNG(n),bad:true}, ...shuffle(BASE.filter((_,i)=>i!==n.base)).slice(0,2).map(c=>({c}))]);
@@ -639,10 +659,10 @@ function ngGame(){
       <div class="cards">${cards.map((x,i)=>`<button class="hagaki" data-bad="${x.bad?1:0}" style="animation-delay:${i*90}ms">${letter(x.c)}</button>`).join("")}</div>
       <div id="after" aria-live="polite"></div></div>`);
       wire();
-      let answered = false;
+      let answered = false; const shownAt = Date.now();
       app.querySelectorAll(".hagaki").forEach(el=>el.onclick=()=>{
         if(answered) return; answered = true;
-        const ok = el.dataset.bad==="1"; if(ok){ score++; combo++; } else combo = 0;
+        const ok = el.dataset.bad==="1"; spent += (Date.now()-shownAt)/1000 + (ok?0:5); if(ok){ score++; combo++; } else combo = 0;
         const bad = $('.hagaki[data-bad="1"]');
         // まちがっている文字に赤い丸をつける
         const part = bad.querySelector("."+n.key);
@@ -653,7 +673,7 @@ function ngGame(){
         const wrongLine = n.key==="b" ? makeNG(n).b.find(t=>t.includes(n.to)) : makeNG(n)[n.key].replace(/\n/g,"");
         const rightLine = wrongLine.replace(n.to, n.from);
         $("#after").innerHTML = `<div class="sheet"><div class="why"><b>${ok?"正解！":"ざんねん！赤丸のはがきがまちがい"}</b><div class="fix"><span>× ${wrongLine.replace(n.to,`<mark>${n.to}</mark>`)}</span><strong>○ ${rightLine}</strong></div>${n.why}</div><button class="btn" id="next">${q<5?"次へ":"結果を見る"}</button></div>`;
-        on("#next",()=>{ q++; q<6 ? ask() : result(1, score>=4, `正解：${score} / 6問`); });
+        on("#next",()=>{ q++; q<6 ? ask() : result(1, score>=4, `正解：${score} / 6問`, Math.round(spent*10)/10); });
       });
     }
     ask();
@@ -692,7 +712,7 @@ function lotteryGame(){
           el.classList.add("hit"); el.style.top = $("#belt").clientHeight+"px";
           $("#got").textContent = got; $("#msg").textContent = "";
           if(got===5){ $("#four").hidden = false; banner("下4けたの賞が追加！", 800); }
-          if(got>=15){ running = false; clock.paused = true; later(()=>result(2,true,"当たりを15枚仕分けました"),500); }
+          if(got>=15){ running = false; clock.paused = true; const t = clock.used(); later(()=>result(2,true,"当たりを15枚仕分けました", t),500); }
           later(()=>el.remove(),350);
         } else { combo = 0; buzz(80); el.classList.add("miss"); shake($("#belt")); clock.penalty(3); $("#msg").textContent = "はずれです（−3秒）"; SE.bad(); }
       };
@@ -813,7 +833,7 @@ function omikuji(){
       <div class="pad center" style="padding-top:12px;padding-bottom:28px">
         <div class="story result"><div style="font-size:13px">あなたの2027年の運勢</div><h2 class="fortune">${luck}</h2><p>${text}</p><p class="note">開運アイテム：${item}</p></div>
         <div class="scene" style="height:110px;margin-top:12px">${sheep()}</div>
-        <h2 style="font-size:24px">あけまして<br>おめでとうございます</h2><p style="white-space:pre-line;margin-top:8px;line-height:1.9">${MESSAGE}</p><p style="margin-top:8px">2027年 元旦　${SENDER}</p>
+        ${TO?`<p style="font-weight:700">${TO}へ</p>`:""}<h2 style="font-size:24px">あけまして<br>おめでとうございます</h2><p style="white-space:pre-line;margin-top:8px;line-height:1.9">${GREETING}</p><p style="margin-top:8px">2027年 元旦　${SENDER}</p>
         <button class="btn sub" id="home">郵便局にもどる</button>
       </div>`, "lucky");
       spread.remove(); wire(); on("#home",home); celebrate();

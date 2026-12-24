@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>専用URLをつくる｜ひつじ郵便局</title>
+<style>
+  body{font-family:sans-serif;max-width:480px;margin:0 auto;padding:16px;color:#382F33;line-height:1.6}
+  h1{font-size:20px;color:#D90916}
+  label{display:block;font-weight:700;margin-top:14px}
+  input,select,textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:8px}
+  .row{display:flex;gap:8px}.row select{width:110px;flex:none}
+  button,.open{font:inherit;font-weight:700;border:2px solid #D90916;background:#D90916;color:#fff;border-radius:8px;padding:10px 14px;text-decoration:none;display:inline-block}
+  .sub{background:#fff;color:#D90916}
+  li{border-top:1px solid #E7E5E6;padding:10px 0;list-style:none}
+  ul{padding:0}
+  small{color:#756D70}
+</style>
+</head>
+<body>
+<h1>専用URLをつくる</h1>
+<p><small>宛名とメッセージはURLの中に入ります。URLを受け取った人は読めます。下の一覧はこの端末にだけ保存されます。</small></p>
+<form id="f">
+  <label for="n">お名前</label>
+  <div class="row"><input id="n" required maxlength="20" placeholder="例：山田 花子"><select id="h" aria-label="敬称"><option>様</option><option>さん</option><option>ちゃん</option><option>くん</option><option>先生</option><option value="">なし</option></select></div>
+  <label for="m">その人へのメッセージ（100文字まで。空欄なら共通の挨拶）</label>
+  <textarea id="m" rows="4" maxlength="100"></textarea>
+  <p><button>URLをつくる</button></p>
+</form>
+<ul id="list"></ul>
+<script>
+const KEY = "hitsuji-post-made";
+let made = [];
+try{ made = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){}
+const base = location.href.split("#")[0].split("?")[0].replace(/make\.html$/, "");
+const file = location.protocol === "file:" ? "index.html" : "";
+const url = p => {
+  const bytes = new TextEncoder().encode(JSON.stringify(p));
+  return base + file + "#p=" + btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+};
+const store = () => { try{ localStorage.setItem(KEY, JSON.stringify(made)); }catch(e){} };
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+function render(){
+  const list = document.getElementById("list");
+  list.textContent = "";
+  made.forEach((p,i)=>{
+    const u = url(p), li = el("li", {});
+    const copy = el("button", {type:"button", textContent:"URLをコピー"});
+    const field = el("input", {readOnly:true, value:u});
+    copy.onclick = async () => {
+      try{ await navigator.clipboard.writeText(u); copy.textContent = "コピーしました"; }
+      catch(e){ field.select(); copy.textContent = "上のURLを選択してコピーしてください"; }
+    };
+    const open = el("a", {className:"open sub", href:u, target:"_blank", textContent:"確認する"});
+    const del = el("button", {type:"button", className:"sub", textContent:"削除"});
+    del.onclick = () => { if(confirm(p.n + " のURLを一覧から削除しますか？（送ったURLは使えるままです）")){ made.splice(i,1); store(); render(); } };
+    li.append(el("b", {textContent:p.n + p.h}), el("div", {textContent:p.m || "（共通の挨拶）"}), field, copy, " ", open, " ", del);
+    list.append(li);
+  });
+}
+document.getElementById("f").onsubmit = e => {
+  e.preventDefault();
+  const v = id => document.getElementById(id).value.trim();
+  if(!v("n")) return;
+  made.unshift({n:v("n"), h:v("h"), m:v("m")});
+  store(); render();
+  document.getElementById("n").value = ""; document.getElementById("m").value = "";
+};
+render();
+</script>
+</body>
+</html>
