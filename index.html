@@ -261,6 +261,8 @@ html:has(body.lucky){background:var(--red)}
 .conf{position:fixed;top:-24px;z-index:70;pointer-events:none;animation:fall linear both}
 @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce){.conf{display:none}}
+.newbest{margin:10px auto;padding:10px 18px;width:fit-content;background:#fff;color:var(--red);border:5px double var(--gold);border-radius:14px;box-shadow:6px 6px 0 var(--ox);font-size:28px;font-weight:700;animation:stampin .6s .2s cubic-bezier(.3,1.7,.5,1) backwards}
+#app.lucky .pad>.btn:not(.sub){border:3px solid #fff}
 </style>
 </head>
 <body>
@@ -444,7 +446,8 @@ function record(i, t){
   const best = save.best || (save.best = []), old = best[i];
   if(!old || t < old){ best[i] = t; store(); }
   const sec = v => v.toFixed(1)+"秒";
-  return `<p style="font-size:22px;font-weight:700">タイム ${sec(t)}</p><p class="note">${!old?"最初の記録です。次は更新をめざしてください":t<old?`<b class="hl">自己ベスト更新！</b>（これまで ${sec(old)}）`:`自己ベスト ${sec(old)}`}</p>`;
+  const newBest = old && t < old;
+  return `${newBest?`<div class="newbest">🎉 自己ベスト更新！</div>`:""}<p style="font-size:22px;font-weight:700">タイム ${sec(t)}</p><p class="note">${!old?"最初の記録です。次は更新をめざしてください":t<old?`これまでの ${sec(old)} より <b>${sec(old-t)}</b> 速くなりました`:`自己ベスト ${sec(old)}`}</p>`;
 }
 function result(i, ok, detail, time){
   clearTimers();
@@ -461,6 +464,7 @@ function result(i, ok, detail, time){
   </div>`);
   wire(); on("#home",home);
   if(ok) burst($(".scene"));
+  if($(".newbest")){ document.body.classList.add("lucky"); app.classList.add("lucky"); celebrate(); }
   if(!ok) on("#retry",JOBS[i].start);
   if(ok && all) on("#omi",omikuji);
 }
@@ -613,7 +617,7 @@ function findGame(){
     }
     function tap(g){
       if(locked) return;
-      if(g.dataset.t!=="1"){ combo = 0; g.classList.add("miss"); shake($("#flock")); clock.penalty(2); $("#msg").textContent = "それは「末」（−2秒）"; SE.bad(); buzz(80); return; }
+      if(g.dataset.t!=="1"){ combo = 0; g.classList.add("miss"); shake($("#flock")); clock.penalty(5); $("#msg").textContent = "それは「末」（−5秒）"; SE.bad(); buzz(80); return; }
       locked = true; clock.paused = true; hintTimers.forEach(clearTimeout); found++; combo++;
       app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("found"));
       burst(g); pop(g, combo>1?`${combo}連続！`:"回収！"); SE.good(); buzz(30);
