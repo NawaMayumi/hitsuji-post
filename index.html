@@ -453,7 +453,7 @@ function result(i, ok, detail, time){
   screen(`${header(JOBS[i].sign,"←")}
   <div class="pad center" style="margin:auto 0;padding-bottom:28px">
     <div class="scene">${sheep()}</div>
-    <h2 style="font-size:30px">${ok?"お仕事完了！":"あと少し！"}</h2><p>${detail}</p>
+    <h2 style="font-size:30px">${ok?"お仕事完了！":i===0?"ゲームオーバー":"あと少し！"}</h2><p>${detail}</p>
     ${ok && time ? record(i, time) : ""}
     ${ok && all?`<button class="btn" id="omi">開運おみくじを引く</button>`:""}
     ${ok?"":`<button class="btn" id="retry">もう一度</button>`}
@@ -607,8 +607,7 @@ function findGame(){
     }
     function hints(){
       hintTimers = [
-        setTimeout(()=>{ const b=$('.ch[data-t="1"]').getBoundingClientRect(), a=$("#flock").getBoundingClientRect(); $("#msg").textContent = `ヒント：${b.y<a.y+a.height/2?"上":"下"}の${b.x<a.x+a.width/2?"左":"右"}のほう`; }, 10000),
-        setTimeout(()=>{ app.querySelectorAll('.ch[data-t="1"]').forEach(x=>x.classList.add("hint")); $("#msg").textContent = "ここにあります！"; }, 18000),
+        setTimeout(()=>{ const b=$('.ch[data-t="1"]').getBoundingClientRect(), a=$("#flock").getBoundingClientRect(); $("#msg").textContent = `ヒント：${b.y<a.y+a.height/2?"上":"下"}の${b.x<a.x+a.width/2?"左":"右"}のほう`; }, 25000),
       ];
       timers.push(...hintTimers);
     }
