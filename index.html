@@ -270,7 +270,7 @@ html:has(body.lucky){background:var(--red)}
 const SENDER = "名和 真結美";
 const MESSAGE = "昨年はお世話になりました\n今年もどうぞよろしくお願いします";
 // 専用URL（#p=…、make.html で作る）から宛名とメッセージを読む。無ければ共通版
-const PERSON = (()=>{
+let PERSON = (()=>{
   try{
     const m = location.hash.match(/^#p=([\w-]+)/); if(!m) return null;
     const bytes = Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0));
@@ -278,8 +278,28 @@ const PERSON = (()=>{
   }catch(e){ return null; }
 })();
 const esc = t => String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const TO = PERSON && PERSON.n ? esc(PERSON.n) + esc(PERSON.h||"") : "";
-const GREETING = PERSON && PERSON.m ? esc(PERSON.m) : MESSAGE;
+let TO = "", GREETING = MESSAGE;
+function usePerson(p){
+  PERSON = p;
+  TO = p && p.n ? esc(p.n) + esc(p.h||"") : "";
+  GREETING = p && p.m ? esc(p.m) : MESSAGE;
+}
+usePerson(PERSON);
+// 短いURL（#h＋10文字）は、管理スプレッドシートから宛名とメッセージを取り寄せる。つながらない時は前回の内容か共通版
+const API = "https://script.google.com/macros/s/AKfycbzRsakdNCPqb2uAlCgf9hal82McxgmU0Fc0v_4Jy_kV7HMuT0A0lwUd_l9gUBaT0tcfaA/exec";
+const PID = (location.hash.match(/^#(h[0-9a-f]{10})$/) || [])[1];
+let loading = PID ? (async ()=>{
+  const cache = "hitsuji-p-" + PID;
+  try{
+    const ctl = new AbortController(); setTimeout(()=>ctl.abort(), 8000);
+    const p = await (await fetch(API + "?id=" + PID, {signal:ctl.signal})).json();
+    usePerson(p);
+    try{ localStorage.setItem(cache, JSON.stringify(p)); }catch(e){}
+  }catch(e){
+    try{ usePerson(JSON.parse(localStorage.getItem(cache))); }catch(x){}
+  }
+  loading = null;
+})() : null;
 addEventListener("hashchange", ()=>location.reload());
 // ▲
 
@@ -375,6 +395,10 @@ function wire(){ on("#back",home); on("#snd",()=>{ sound=!sound; $("#snd").textC
 
 function prologue(page=0){
   clearTimers();
+  if(loading){
+    screen(`<div class="sign"><b>〒 ひつじ郵便局</b></div><div class="awning"></div><div class="pad center" style="margin:auto 0"><div style="width:120px;margin:0 auto">${sheep()}</div><p style="margin-top:12px">お手紙を届けています…</p></div>`);
+    loading.then(()=>prologue(page)); return;
+  }
   const pages = [
     `<div class="art-wrap"><img class="art" src="art.jpg" alt=""></div><p class="story-t" style="white-space:pre-line">${GREETING}</p><p><b>2027年 元旦　${SENDER}</b></p>`,
     `<div style="width:min(150px,20dvh);margin:0 auto">${sheep()}</div><p class="story-t">さて、今年はわたくし、<br><b class="hl">ひつじ郵便局の局長</b>を<br>務めることになりました。<br>ところが年賀状が山積みで大ピンチです。<br>今日だけ<b class="hl">局員</b>として<br>お手伝いいただけませんか？<br><br>3つのお仕事を終えた方には<br>お礼に<b class="hl">開運おみくじ</b>を差し上げます</p>`,
